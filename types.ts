@@ -22,6 +22,7 @@ export type BranchId =
   | 'cm'
   | 'ekp'
   | 'ms'
+  | 'cri'
   | 'sai3'
   | 'maintenance_stock'
   | 'scrap_stock';

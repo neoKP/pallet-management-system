@@ -22,6 +22,9 @@ import {
 } from './ledger';
 import { checkMovement, isPartnerAllowedAtBranch, needsSinoAutoReturn, docPrefix } from './movementRules';
 import { calculatePartnerBalance } from './businessLogic';
+import { AUTHORIZED_USERS } from '../constants';
+import { parseClaims, claimsForAccount } from './authClaims';
+import { placeName, placeShort } from './palletUi';
 
 const makeStock = (o: Partial<Record<string, Record<string, number>>> = {}): Stock => ({
     hub_nw: { loscam_red: 100, loscam_blue: 20, general: 50, hiq: 0 },
@@ -437,5 +440,37 @@ describe('code-review รอบ 2', () => {
         d.run(m);
         expect(() => d.run(m)).not.toThrow();
         expect(calculatePartnerBalance(d.txs, 'sino', 'loscam_red' as PalletId)).toBe(live + 3);
+    });
+});
+
+// ---------------------------------------------------------------------------
+describe('สาขาเชียงราย (cri) · เพิ่ม 2 ธ.ค. 69', () => {
+    it('ส่ง NW → เชียงราย (ฐานยังไม่มีช่องยอด cri) → รับครบ → ยอดถูก + ตรวจยอดย้อนหลังตรง', () => {
+        const start = makeStock(); // ไม่มี cri เหมือนฐานจริงวันนี้
+        const cp = makeCheckpoint(start, [], '2026-12-02T00:00:00.000Z');
+        const d = db(start);
+        d.run(createMovementMutator([tx({ id: 10, docNo: 'INT-20261202-050', source: 'hub_nw', dest: 'cri', qty: 7, status: 'PENDING' })]));
+        expect(d.stock.hub_nw.loscam_red).toBe(93);
+        d.run(createConfirmReceiveMutator([d.txs.find(t => t.dest === 'cri')!], undefined, { actor: USER_NW, nowMs: T0 }));
+        expect((d.stock as any).cri.loscam_red).toBe(7);
+        expect(diffStock(d.stock, replayStock(cp, d.txs))).toEqual([]);
+    });
+    it('กติกา : เชียงรายไม่ได้สิทธิ์คืนซีโน่แทน EKP · รับซีโน่ได้ (รับเข้าได้ทุกสาขา) · ส่งระหว่างสาขาได้', () => {
+        expect(checkMovement({ source: 'cri', dest: 'sino', palletIds: ['loscam_red' as PalletId] })).not.toBeNull();
+        expect(checkMovement({ source: 'sino', dest: 'cri', palletIds: ['loscam_red' as PalletId] })).toBeNull();
+        expect(checkMovement({ source: 'cri', dest: 'hub_nw', palletIds: ['loscam_red' as PalletId] })).toBeNull();
+    });
+    it('ปรับยอดตั้งต้นที่เชียงราย (วันนับจริง) ทั้งที่ฐานยังไม่มีช่องยอด → ยอดขึ้นจริง ไม่หายเงียบ', () => {
+        const d = db(makeStock());
+        d.run(createAdjustMutator({ branchId: 'cri', palletId: 'loscam_red' as PalletId, newQty: 40, expectedQty: 0,
+            tx: tx({ id: 77, docNo: newDocMarker('ADJ', '2026-12-02'), type: 'ADJUST', status: 'COMPLETED' }) }));
+        expect((d.stock as any).cri.loscam_red).toBe(40);
+        expect(d.txs[0]).toMatchObject({ qty: 40, previousQty: 0, dest: 'cri' });
+    });
+    it('บัตรผ่าน user_cri (USER สาขา cri) ถูกรับรู้ · ชื่อแสดงเป็นไทย', () => {
+        const u = AUTHORIZED_USERS.find(x => x.username === 'user_cri')!;
+        expect(parseClaims(claimsForAccount(u) as any)).toEqual({ role: 'USER', branchId: 'cri' });
+        expect(placeName('cri')).toBe('สาขาเชียงราย');
+        expect(placeShort('cri')).toBe('เชียงราย');
     });
 });

@@ -42,6 +42,7 @@ export function analyzeStockForBranch(
     cm: 'สาขาเชียงใหม่',
     ekp: 'EKP',
     ms: 'สาขาแม่สอด',
+    cri: 'สาขาเชียงราย',
     maintenance_stock: 'คลังซ่อมบำรุง'
   };
 

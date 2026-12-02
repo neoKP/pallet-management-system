@@ -18,6 +18,8 @@ export const BRANCHES: Branch[] = [
   { id: 'cm', name: 'สาขาเชียงใหม่', type: 'BRANCH' },
   { id: 'ekp', name: 'EKP', type: 'BRANCH' },
   { id: 'ms', name: 'สาขาแม่สอด', type: 'BRANCH' },
+  // สาขาเชียงราย (เชียงราย + พะเยา) เปิด 2 ธ.ค. 69 · ไม่ได้สิทธิ์คู่ค้าแทน EKP (คุณเท็นตัดสิน 28 ต.ค. 69)
+  { id: 'cri', name: 'สาขาเชียงราย', type: 'BRANCH' },
   { id: 'maintenance_stock', name: 'คลังซ่อมบำรุง (Maintenance Stock)', type: 'BRANCH' },
   { id: 'scrap_stock', name: 'คลังซาก (Scrap Stock)', type: 'BRANCH' },
 ];
@@ -47,6 +49,7 @@ export const INITIAL_STOCK: Stock = {
   cm: { loscam_red: 0, loscam_yellow: 0, loscam_blue: 0, hiq: 0, general: 0, plastic_circular: 0, cargo_net: 0 },
   ekp: { loscam_red: 0, loscam_yellow: 0, loscam_blue: 0, hiq: 0, general: 0, plastic_circular: 0, cargo_net: 0 },
   ms: { loscam_red: 0, loscam_yellow: 0, loscam_blue: 0, hiq: 0, general: 0, plastic_circular: 0, cargo_net: 0 },
+  cri: { loscam_red: 0, loscam_yellow: 0, loscam_blue: 0, hiq: 0, general: 0, plastic_circular: 0, cargo_net: 0 },
   maintenance_stock: { loscam_red: 0, loscam_yellow: 0, loscam_blue: 0, hiq: 0, general: 0, plastic_circular: 0, cargo_net: 0 },
   scrap_stock: { loscam_red: 0, loscam_yellow: 0, loscam_blue: 0, hiq: 0, general: 0, plastic_circular: 0, cargo_net: 0 },
 };
@@ -88,6 +91,7 @@ export const AUTHORIZED_USERS: User[] = [
   { username: 'user_plk', role: 'USER', branchId: 'plk', name: 'Staff - Phitsanulok' },
   { username: 'user_ekp', role: 'USER', branchId: 'ekp', name: 'Staff - EKP' },
   { username: 'user_ms', role: 'USER', branchId: 'ms', name: 'Staff - Mae Sot' },
+  { username: 'user_cri', role: 'USER', branchId: 'cri', name: 'Staff - Chiang Rai' },
   { username: 'user_maintenance', role: 'USER', branchId: 'maintenance_stock', name: 'Staff - Maintenance' },
   // ผู้ใช้คู่ค้า (คนนอกบริษัท) — ดูอย่างเดียว เฉพาะข้อมูลคู่ค้าตัวเอง
   // รายชื่อนี้ใช้แสดงในหน้า Login เท่านั้น — สิทธิ์จริงมาจากบัตรผ่าน Firebase (สร้างด้วย scripts/firebase-accounts.ts)

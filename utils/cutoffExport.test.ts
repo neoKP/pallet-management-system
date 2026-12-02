@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Stock, Transaction, PalletId } from '../types';
 import { buildCutoffSnapshot } from './auditControls';
 import { buildCutoffWorkbook } from './cutoffExport';
+import { BRANCHES } from '../constants';
 
 const makeTx = (o: Partial<Transaction>): Transaction => ({
     id: 1,
@@ -30,12 +31,13 @@ describe('buildCutoffWorkbook', () => {
 
     it('แผ่นยอดคงเหลือมีทุกสาขา พร้อมแถวรวมที่บวกถูก', () => {
         const ws = build([]).getWorksheet('ยอดคงเหลือ')!;
-        // แถว 1 ชื่อรายงาน, 2 ว่าง, 3 หัวตาราง, 4-12 สาขา 9 แห่ง, 13 รวม
-        expect(ws.rowCount).toBe(13);
+        // แถว 1 ชื่อรายงาน, 2 ว่าง, 3 หัวตาราง, 4.. สาขาทุกแห่ง, แถวสุดท้าย = รวม
+        const totalRow = 4 + BRANCHES.length;
+        expect(ws.rowCount).toBe(totalRow);
         const hub = ws.getRow(4).values as any[];
         expect(hub[1]).toBe('ศูนย์ฯ NW (Hub)');
         expect(hub[2]).toBe(120);
-        const total = ws.getRow(13).values as any[];
+        const total = ws.getRow(totalRow).values as any[];
         expect(total[1]).toBe('รวม');
         expect(total[2]).toBe(150);          // loscam_red รวมทุกสาขา
         expect(total[total.length - 1]).toBe(154); // รวมทุกชนิด

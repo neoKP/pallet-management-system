@@ -12,6 +12,7 @@ import { isCountFreezeActive } from '../../utils/auditControls';
 import { StockValidationError } from '../../utils/stockMutation';
 import Swal from 'sweetalert2';
 import StaffNamesEditor from './StaffNamesEditor';
+import { BRANCHES, EXTERNAL_PARTNERS } from '../../constants';
 
 type SettingsSection = 'pallets' | 'locations' | 'thresholds' | 'telegram' | 'admin' | 'developer';
 
@@ -305,7 +306,7 @@ const SettingsTab: React.FC = () => {
                             <h2 className="pm-h leading-tight">{SECTION_TITLE[activeSection][0]}</h2>
                             <p className="pm-sub" style={{ fontSize: 13 }}>{SECTION_TITLE[activeSection][1]}</p>
                         </div>
-                        {['pallets', 'locations'].includes(activeSection) && (
+                        {activeSection === 'pallets' && (
                             <button
                                 onClick={() => setIsAddModalOpen(true)}
                                 className="pm-btn pm-btn-primary ml-auto"
@@ -370,8 +371,16 @@ const SettingsTab: React.FC = () => {
                             </>
                         ) : activeSection === 'locations' ? (
                             <div>
-                                <div className="pm-sub" style={{ padding: '10px 16px', background: '#F8FAFE', fontSize: 13, fontWeight: 600 }}>สาขาของบริษัท ({branches.length})</div>
-                                {branches.map((b) => (
+                                {/* รายชื่อจริงที่ทั้งระบบใช้ (constants.ts) — เดิมหน้านี้เพิ่ม / ลบ ลงฐานข้อมูลที่ไม่มีหน้าไหนอ่าน (เพิ่มเชียงรายแล้วไม่ขึ้น 2 ธ.ค. 69) */}
+                                <div className="pm-notice" style={{ margin: 16, background: 'var(--pm-blue-soft)', color: 'var(--pm-navy)' }}>
+                                    <MapPin size={20} className="shrink-0" style={{ color: 'var(--pm-blue)', marginTop: 2 }} />
+                                    <div style={{ fontSize: 14 }}>
+                                        <div className="font-semibold mb-1">เพิ่ม / ลบ สาขาหรือคู่ค้า ต้องให้ทีมระบบทำ</div>
+                                        สาขาและคู่ค้าผูกกับกติกาการรับ-คืน บัญชีล็อกอิน และการตรวจยอดทุกคืน จึงเพิ่มในโปรแกรมพร้อมกันทุกจุด (หน้านี้แสดงรายชื่อที่ใช้จริง)
+                                    </div>
+                                </div>
+                                <div className="pm-sub" style={{ padding: '10px 16px', background: '#F8FAFE', fontSize: 13, fontWeight: 600 }}>สาขาของบริษัท ({BRANCHES.length})</div>
+                                {BRANCHES.map((b) => (
                                     <div key={b.id} className="pm-line">
                                         <div className="w-9 h-9 rounded-lg grid place-items-center shrink-0" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' }}><Building2 size={18} /></div>
                                         <div className="min-w-0 flex-1">
@@ -379,14 +388,11 @@ const SettingsTab: React.FC = () => {
                                             <div className="pm-sub">{b.id}</div>
                                         </div>
                                         <span className="pm-pill pm-p-blue">{b.type === 'HUB' ? 'ศูนย์กระจาย' : b.type === 'BRANCH' ? 'สาขา' : b.type}</span>
-                                        <button onClick={() => handleDelete('branches', b.id, b.name)} aria-label="ลบสาขา" title="ลบ" className={delBtn} style={delStyle}>
-                                            <Trash2 size={16} />
-                                        </button>
                                     </div>
                                 ))}
 
-                                <div className="pm-sub" style={{ padding: '10px 16px', background: '#F8FAFE', fontSize: 13, fontWeight: 600, borderTop: '1px solid var(--pm-line)' }}>คู่ค้าภายนอก ({partners.length})</div>
-                                {partners.map((p) => (
+                                <div className="pm-sub" style={{ padding: '10px 16px', background: '#F8FAFE', fontSize: 13, fontWeight: 600, borderTop: '1px solid var(--pm-line)' }}>คู่ค้าภายนอก ({EXTERNAL_PARTNERS.length})</div>
+                                {EXTERNAL_PARTNERS.map((p) => (
                                     <div key={p.id} className="pm-line">
                                         <div className="w-9 h-9 rounded-lg grid place-items-center shrink-0" style={{ background: 'var(--pm-warn-soft)', color: 'var(--pm-warn)' }}><Truck size={18} /></div>
                                         <div className="min-w-0 flex-1">
@@ -394,14 +400,11 @@ const SettingsTab: React.FC = () => {
                                             <div className="pm-sub">{p.id}</div>
                                         </div>
                                         <span className="pm-pill pm-p-warn">{p.type === 'customer' ? 'ลูกค้า' : p.type === 'provider' ? 'ผู้ให้บริการ' : p.type}</span>
-                                        <button onClick={() => handleDelete('partners', p.id, p.name)} aria-label="ลบคู่ค้า" title="ลบ" className={delBtn} style={delStyle}>
-                                            <Trash2 size={16} />
-                                        </button>
                                     </div>
                                 ))}
                             </div>
                         ) : activeSection === 'thresholds' ? (
-                            <ThresholdsEditor branches={branches} pallets={pallets} />
+                            <ThresholdsEditor branches={BRANCHES} pallets={pallets} />
                         ) : activeSection === 'telegram' ? (
                             <div className="max-w-2xl" style={{ padding: 16 }}>
                                 <div className="pm-notice mb-5" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-navy)' }}>

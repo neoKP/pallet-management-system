@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Stock, Transaction, PalletId, CountFreeze } from '../types';
 import { StockValidationError } from './stockMutation';
+import { BRANCHES, PALLET_TYPES } from '../constants';
 import {
     COUNT_FREEZE_MAX_HOURS,
     assertNotFrozen,
@@ -162,7 +163,8 @@ describe('buildCutoffSnapshot', () => {
     });
 
     it('ยอดคงเหลือครบทุกสาขาและทุกชนิด ช่องที่ไม่มีข้อมูลเป็น 0', () => {
-        expect(snap.stockRows).toHaveLength(9 * 7);
+        // นับจากรายชื่อสาขาจริง (เพิ่มสาขาใหม่แล้วเทสต์ไม่ต้องแก้ · เชียงราย 2 ธ.ค. 69)
+        expect(snap.stockRows).toHaveLength(BRANCHES.length * PALLET_TYPES.length);
         expect(snap.stockRows.find(r => r.branchId === 'hub_nw' && r.palletId === 'loscam_red')?.qty).toBe(120);
         expect(snap.stockRows.find(r => r.branchId === 'cm' && r.palletId === 'hiq')?.qty).toBe(0);
     });

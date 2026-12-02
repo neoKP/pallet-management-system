@@ -149,7 +149,7 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
         const activeBranchIds = BRANCHES.map(b => b.id);
 
         if (selectedBranch === 'ALL') {
-            const allowedBranchIds = ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms'];
+            const allowedBranchIds = ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms', 'cri'];
             activeBranchIds.forEach(branchId => {
                 if (allowedBranchIds.includes(branchId)) {
                     const branchStock = stock[branchId];
@@ -290,7 +290,7 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
     }).filter(Boolean) as { partnerId: string; name: string; kind: string; totalDebt: number; rate: React.ReactNode; chips: React.ReactNode }[];
 
     const branchRows = BRANCHES
-        .filter(b => ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms'].includes(b.id))
+        .filter(b => ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms', 'cri'].includes(b.id))
         .map(branch => {
             const branchStock = stock[branch.id] || {};
             const getQty = (id: PalletId) => branchStock[id] || 0;

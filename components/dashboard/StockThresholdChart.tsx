@@ -130,7 +130,7 @@ const StockThresholdChart: React.FC<StockThresholdChartProps> = ({ stock, thresh
 
     const branchData = useMemo(() => {
         const displayBranches = BRANCHES.filter(b =>
-            ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'ekp', 'ms'].includes(b.id)
+            ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'ekp', 'ms', 'cri'].includes(b.id)
         );
 
         if (selectedBranch !== 'ALL') {

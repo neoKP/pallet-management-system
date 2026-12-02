@@ -18,7 +18,7 @@ export const PALLET_SHORT: Record<PalletId, string> = {
 export const PALLET_ORDER: PalletId[] = ['loscam_red', 'loscam_blue', 'loscam_yellow', 'hiq', 'general', 'plastic_circular', 'cargo_net'];
 
 const BRANCH_SHORT: Record<string, string> = {
-    hub_nw: 'ศูนย์ NW', sai3: 'สาย 3', kpp: 'กำแพงเพชร', plk: 'พิษณุโลก', cm: 'เชียงใหม่', ms: 'แม่สอด',
+    hub_nw: 'ศูนย์ NW', sai3: 'สาย 3', kpp: 'กำแพงเพชร', plk: 'พิษณุโลก', cm: 'เชียงใหม่', ms: 'แม่สอด', cri: 'เชียงราย',
     ekp: 'EKP', maintenance_stock: 'คลังซ่อม', scrap_stock: 'คลังซาก',
 };
 

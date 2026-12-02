@@ -140,7 +140,7 @@ export const calculateKPIs = (
     endDate: Date
 ): KPIMetrics => {
     const filteredTransactions = filterTransactionsByDate(transactions, startDate, endDate);
-    const validBranchIds: BranchId[] = ['hub_nw', 'kpp', 'plk', 'cm', 'ekp', 'ms', 'maintenance_stock', 'scrap_stock'];
+    const validBranchIds: BranchId[] = ['hub_nw', 'kpp', 'plk', 'cm', 'ekp', 'ms', 'cri', 'maintenance_stock', 'scrap_stock'];
 
     const totalPalletsInStock = validBranchIds.reduce((sum, branchId) => {
         const branchStock = stock[branchId];
@@ -659,7 +659,7 @@ export const getStockDepletionPredictions = (
     palletNames: Record<PalletId, string>
 ): StockPrediction[] => {
     const predictions: StockPrediction[] = [];
-    const validBranchIds: BranchId[] = ['hub_nw', 'kpp', 'plk', 'cm', 'ekp', 'ms', 'sai3'];
+    const validBranchIds: BranchId[] = ['hub_nw', 'kpp', 'plk', 'cm', 'ekp', 'ms', 'cri', 'sai3'];
     const validPalletIds: PalletId[] = PALLET_TYPES.map(p => p.id);
 
     const now = new Date();

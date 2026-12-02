@@ -23,7 +23,7 @@ const COPY: Record<SendMode, { to: string; btn: string; done: string; icon: Reac
 };
 
 /** ชื่อย่อบนชิปมือถือ (แบบ M3) */
-const CODE: Record<string, string> = { hub_nw: 'NW', plk: 'PLK', kpp: 'KPP', cm: 'CM', ms: 'MS', sai3: 'สาย 3', maintenance_stock: 'คลังซ่อม' };
+const CODE: Record<string, string> = { hub_nw: 'NW', plk: 'PLK', kpp: 'KPP', cm: 'CM', ms: 'MS', cri: 'CRI', sai3: 'สาย 3', maintenance_stock: 'คลังซ่อม' };
 /** ปลายทางที่ไม่แสดง : EKP เลิกใช้แล้ว (D6 ซ่อนจากฟอร์ม) · คลังซากรับของผ่านงานซ่อมเท่านั้น */
 const HIDDEN_DEST = ['ekp', 'scrap_stock'];
 

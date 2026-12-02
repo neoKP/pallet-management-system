@@ -68,8 +68,13 @@ export const applyDelta = (
     palletId: PalletId,
     delta: number
 ): void => {
-    const branch = stock[branchId as BranchId];
-    if (!branch) return;
+    let branch = stock[branchId as BranchId];
+    if (!branch) {
+        // คู่ค้า / ปลายทางของระบบ (รอตรวจสอบ ฯลฯ) ไม่มีช่องยอด → ข้าม
+        // สาขาจริงที่ยังไม่มีช่องยอดในฐาน (สาขาเปิดใหม่ เช่น เชียงราย 2 ธ.ค. 69) → สร้างช่อง ห้ามข้าม ไม่งั้นยอดหายเงียบ ๆ
+        if (!isBranch(branchId)) return;
+        branch = stock[branchId as BranchId] = {} as Record<PalletId, number>;
+    }
     branch[palletId] = (branch[palletId] || 0) + delta;
 };
 
