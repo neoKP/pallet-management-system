@@ -152,6 +152,33 @@ export interface Transaction {
    */
   maintenanceItems?: { palletId: PalletId; qty: number }[];  // ของที่นำเข้าซ่อม (หักจากสาขา)
   scrapAllocations?: { palletId: PalletId; qty: number }[];  // ของเสียที่ย้ายเข้าคลังซาก
+
+  // ---- ใครทำ / เมื่อไร (แผนพัฒนา ระยะ 1 · 2 ธ.ค. 69) — รายการเก่าไม่มีช่องเหล่านี้ ----
+  createdAt?: string;        // เวลาบันทึกจริง (date = วันที่เอกสาร ซึ่งเลือกย้อนหลังได้ตามสิทธิ์)
+  createdBy?: string;        // บัญชีที่ล็อกอิน
+  createdByName?: string;    // ชื่อคนกด (รหัสสาขาใช้ร่วมกัน)
+  receivedBy?: string;
+  receivedByName?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  cancelledByName?: string;
+  cancelReason?: string;
+  /** รหัสของการกดบันทึกครั้งนั้น กันบันทึกซ้ำเมื่อเน็ตสะดุดแล้วระบบลองใหม่ */
+  clientKey?: string;
+  /** ใบคืนซีโน่อัตโนมัติ : เลขใบรับต้นทาง */
+  autoOf?: string;
+
+  // ---- ส่วนต่างรอตรวจสอบ (รับไม่ครบ / เกิน / ผิดชนิด) ----
+  difKind?: 'SHORT' | 'OVER' | 'OVER_FROM_SOURCE';
+  difOf?: string;      // เลขเอกสารที่รับ
+  difFrom?: string;    // ต้นทางเดิม
+  difTo?: string;      // ปลายทางเดิม
+  difStatus?: 'OPEN' | 'CLOSED';
+  difResolution?: 'LOST' | 'RETURN_SOURCE' | 'FOUND_DEST' | 'ACCEPT' | 'FROM_SOURCE';
+  difReason?: string;
+  difClosedAt?: string;
+  difClosedBy?: string;
+  difClosedByName?: string;
 }
 
 /**
@@ -208,6 +235,8 @@ export interface CountFreeze {
 export interface SystemConfig {
   telegramChatId: string;
   countFreeze?: CountFreeze | null;
+  /** รายชื่อพนักงานต่อสาขา ให้เลือกเป็น "ผู้ทำรายการ" (D4) — ว่าง = พิมพ์ชื่อเอง */
+  staffNames?: Record<string, string[]>;
 }
 
 /**

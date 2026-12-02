@@ -14,6 +14,7 @@ import { Stock, BranchId, Transaction, User, PalletId } from '../../types';
 import StatsCard from './StatsCard';
 import StockVisualizer from './StockVisualizer';
 import { BRANCHES, EXTERNAL_PARTNERS, PALLET_TYPES } from '../../constants';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import { getAgingRentalAnalysis } from '../../services/analyticsService';
 import { useStock } from '../../contexts/StockContext';
 import { NeoAIBriefing } from './NeoAIBriefing';
@@ -60,14 +61,18 @@ const DashboardTrendChart = React.memo(({ transactions, selectedBranch }: { tran
     }, [transactions, selectedBranch]);
 
     return (
-        <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mt-6 overflow-hidden">
-            <div className="flex items-center gap-2 mb-6">
-                <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                    <Package size={18} />
+        <div className="pm-card" style={{ padding: 16 }}>
+            <div className="flex flex-wrap items-center gap-3 mb-3">
+                <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center' }}>
+                    <Package size={20} />
                 </div>
-                <div>
-                    <h3 className="text-lg font-black text-slate-800">Movement Trend</h3>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">แนวโน้มการเคลื่อนย้ายพาเลท (14 วันล่าสุด)</p>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <h3 className="pm-h">การเคลื่อนย้าย 14 วันล่าสุด</h3>
+                    <p className="pm-sub" style={{ fontSize: 13 }}>จำนวนพาเลทรับเข้า / จ่ายออก ต่อวัน</p>
+                </div>
+                <div className="flex gap-3 pm-sub basis-full md:basis-auto" style={{ fontSize: 13 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i className="pm-dot" style={{ background: '#12A150' }} />รับเข้า</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i className="pm-dot" style={{ background: '#0A4FE0' }} />จ่ายออก</span>
                 </div>
             </div>
             <div className="h-[250px] w-full">
@@ -75,52 +80,52 @@ const DashboardTrendChart = React.memo(({ transactions, selectedBranch }: { tran
                     <AreaChart data={data} accessibilityLayer>
                         <defs>
                             <linearGradient id="colorIn" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.1} />
-                                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                                <stop offset="5%" stopColor="#12A150" stopOpacity={0.12} />
+                                <stop offset="95%" stopColor="#12A150" stopOpacity={0} />
                             </linearGradient>
                             <linearGradient id="colorOut" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.1} />
-                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                <stop offset="5%" stopColor="#0A4FE0" stopOpacity={0.12} />
+                                <stop offset="95%" stopColor="#0A4FE0" stopOpacity={0} />
                             </linearGradient>
                         </defs>
-                        <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#EEF2F8" />
                         <XAxis
                             dataKey="date"
                             axisLine={false}
                             tickLine={false}
-                            tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                            tick={{ fill: '#5B6785', fontSize: 12 }}
                         />
                         <YAxis
                             axisLine={false}
                             tickLine={false}
-                            tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                            tick={{ fill: '#5B6785', fontSize: 12 }}
                         />
                         <Tooltip
                             contentStyle={{
-                                borderRadius: '1rem',
-                                border: 'none',
-                                boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                                fontSize: '12px',
-                                fontWeight: '900'
+                                borderRadius: 12,
+                                border: '1px solid #E3E9F4',
+                                boxShadow: '0 6px 16px rgb(11 31 94 / 0.08)',
+                                fontSize: 13,
+                                fontWeight: 500
                             }}
                         />
                         <Area
                             type="monotone"
                             dataKey="in"
-                            stroke="#10b981"
-                            strokeWidth={3}
+                            stroke="#12A150"
+                            strokeWidth={2.5}
                             fillOpacity={1}
                             fill="url(#colorIn)"
-                            name="รับเข้า (IN)"
+                            name="รับเข้า"
                         />
                         <Area
                             type="monotone"
                             dataKey="out"
-                            stroke="#3b82f6"
-                            strokeWidth={3}
+                            stroke="#0A4FE0"
+                            strokeWidth={2.5}
                             fillOpacity={1}
                             fill="url(#colorOut)"
-                            name="จ่ายออก (OUT)"
+                            name="จ่ายออก"
                         />
                     </AreaChart>
                 </ResponsiveContainer>
@@ -133,35 +138,9 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
     const { thresholds } = useStock();
     const agingAnalysis = useMemo(() => getAgingRentalAnalysis(transactions), [transactions]);
 
-    // DEBUG: Log HI-Q stock per branch to console
-    React.useEffect(() => {
-        console.log('=== DEBUG: HI-Q Stock Per Branch ===');
-        const branches: BranchId[] = ['hub_nw', 'sai3', 'kpp', 'plk', 'cm', 'ekp', 'ms', 'maintenance_stock', 'scrap_stock'];
-        let totalHiq = 0;
-        branches.forEach(branchId => {
-            const hiqQty = stock[branchId]?.hiq || 0;
-            totalHiq += hiqQty;
-            console.log(`${branchId}: ${hiqQty} ตัว`);
-        });
-        console.log(`>>> TOTAL HI-Q (from stock state): ${totalHiq} ตัว`);
-        console.log('=====================================');
-
-        // Expose a global function to fix stock values
-        (window as any).fixStock = async (branchId: string, palletId: string, newValue: number) => {
-            try {
-                const db = (window as any).firebase.database();
-                const { ref, update } = (window as any).firebase.utils;
-                const stockRef = ref(db, `stock/${branchId}`);
-                await update(stockRef, { [palletId]: newValue });
-                console.log(`✅ Updated ${branchId}/${palletId} to ${newValue}`);
-                alert(`สำเร็จ! แก้ไข ${branchId} ${palletId} เป็น ${newValue} แล้ว`);
-            } catch (err) {
-                console.error('❌ Error updating stock:', err);
-                alert('เกิดข้อผิดพลาด: ' + err);
-            }
-        };
-        console.log('🔧 พิมพ์คำสั่งนี้เพื่อแก้ไขสต็อก: fixStock("sai3", "hiq", -308)');
-    }, [stock]);
+    // (ลบแล้ว — แผนพัฒนา P0-3 · 2 ธ.ค. 69) เดิมมีโค้ดทดสอบสร้างคำสั่ง window.fixStock(...) ทุกครั้งที่เปิดแดชบอร์ด
+    // ใครพิมพ์ใน console ก็เขียนยอดสต็อกลงฐานตรง ๆ ได้ ไม่เกิดรายการ ไม่รู้ผู้แก้ — เป็นอีกทางที่ทำให้ยอดเพี้ยนจากประวัติ
+    // การแก้ยอดทุกแบบต้องผ่านใบปรับยอดที่อ้างเลขใบตรวจนับเท่านั้น
 
     const stockOverview = useMemo(() => {
         const confirmed: Record<string, number> = {};
@@ -281,19 +260,59 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
         handleExportPDF
     ), [handleExportExcel, handleExportPDF]);
 
+    // ---------- ส่วนแสดงผล (ธีมเดียวทั้งระบบ D9 · คำศัพท์หน้าจอตามแบบ W1 / M1) — ข้อมูลและการคำนวณเหมือนเดิมทุกอย่าง ----------
+    const PARTNER_IDS = ['loscam_wangnoi', 'sino', 'lamsoon', 'ufc', 'loxley', 'kopee', 'hiq_th'];
+    const partnerRows = PARTNER_IDS.map(partnerId => {
+        const partner = [...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (บัญชีหลัก)', type: 'provider' } as any].find(p => p.id === partnerId);
+        if (!partner) return null;
+        const partnerPallets = Object.entries(agingAnalysis.partnerSummaries)
+            .filter(([key]) => key.startsWith(partnerId + '_'))
+            .map(([, s]) => s as any);
+        const totalDebt = partnerPallets.reduce((sum, s) => sum + (s.openQty || 0), 0);
+        const totalRent = partnerPallets.reduce((sum, s) => sum + (s.rent || 0), 0);
+        const maxRate = Math.max(...partnerPallets.map(s => s.currentRate || 0), 0);
+        const name = partnerId === 'loscam_wangnoi' ? 'Loscam (บัญชีหลัก)' : partner.name;
+        const kind = partnerId === 'loscam_wangnoi' ? 'บัญชีรวม' : partnerId === 'sino' ? 'ยืมใช้ / คืนตามกำหนด' : partner.type === 'provider' ? 'เรายืมจากเขา' : 'ฝั่งลูกค้า';
+        const rate = totalRent > 0
+            ? <span className="pm-pill pm-p-bad">฿{totalRent.toLocaleString()}</span>
+            : partnerId === 'loscam_wangnoi'
+                ? <span className="pm-pill pm-p-blue">฿{maxRate.toFixed(2)} / วัน</span>
+                : partnerId === 'sino'
+                    ? <span className="pm-pill pm-p-ok">ฟรี 10 วัน</span>
+                    : <span className="pm-pill" style={{ background: '#F3F6FB', color: 'var(--pm-muted)' }}>ไม่มีค่าเช่า</span>;
+        const chips = partnerPallets.length > 0 ? partnerPallets.map((s, idx) => (
+            <span key={idx} className="pm-pill" style={{ fontSize: 12, padding: '2px 8px', background: s.openQty !== 0 ? '#F3F6FB' : 'transparent', color: s.openQty !== 0 ? 'var(--pm-ink)' : '#B5BED3' }}>
+                <i className="pm-dot" style={{ background: PALLET_DOT[s.palletId as PalletId] || '#94a3b8', width: 9, height: 9, borderRadius: 3 }} />
+                {PALLET_SHORT[s.palletId as PalletId] || s.palletId} {s.openQty}
+            </span>
+        )) : <span className="pm-sub">ไม่มียอดค้าง</span>;
+        return { partnerId, name, kind, totalDebt, rate, chips };
+    }).filter(Boolean) as { partnerId: string; name: string; kind: string; totalDebt: number; rate: React.ReactNode; chips: React.ReactNode }[];
+
+    const branchRows = BRANCHES
+        .filter(b => ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms'].includes(b.id))
+        .map(branch => {
+            const branchStock = stock[branch.id] || {};
+            const getQty = (id: PalletId) => branchStock[id] || 0;
+            const total = PALLET_TYPES.reduce((sum, pt) => sum + getQty(pt.id), 0);
+            return { branch, getQty, total };
+        });
+
+    const qtyCell = (n: number) => (
+        <span className="pm-num" style={{ color: n < 0 ? 'var(--pm-bad)' : n === 0 ? '#B5BED3' : 'var(--pm-ink)', fontWeight: n !== 0 ? 600 : 400 }}>{n.toLocaleString()}</span>
+    );
+
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+        <div className="pm-page space-y-4">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
                 <div>
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tighter">
-                        Command <span className="text-indigo-600">Center</span>
-                    </h1>
-                    <p className="text-sm font-medium text-slate-500">Real-time Pallet Network Monitor & Control</p>
+                    <h1 style={{ fontSize: 24, fontWeight: 600, color: 'var(--pm-navy)' }}>ภาพรวมพาเลท</h1>
+                    <p className="pm-sub" style={{ fontSize: 14 }}>ยอดทุกสาขา · ระหว่างทาง · ยอดค้างคู่ค้า · การเคลื่อนย้าย 14 วัน</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <ExportDropdown 
+                    <ExportDropdown
                         options={exportOptions}
-                        buttonLabel="Export"
+                        buttonLabel="ส่งออกไฟล์"
                         size="md"
                         variant="secondary"
                     />
@@ -303,56 +322,51 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
             {showStockOverview && (
                 <>
                     {alerts.length > 0 && (
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                             {alerts.map((alert, idx) => (
-                                <div key={idx} className={`${alert.bgColor} border ${alert.borderColor} rounded-2xl p-4 flex items-start gap-3 shadow-sm animate-in fade-in slide-in-from-top-2`}>
-                                    <AlertCircle className={alert.color} />
+                                <div key={idx} className="pm-notice" style={alert.type === 'MAX'
+                                    ? { background: '#FDECEA', border: '1px solid #F6C9C4', color: '#9B1C12' }
+                                    : { background: 'var(--pm-warn-soft)', border: '1px solid #F8D9AE', color: '#8A4B00' }}>
+                                    <AlertCircle size={18} style={{ flex: 'none', marginTop: 2 }} />
                                     <div>
-                                        <h3 className={`${alert.color.replace('text-', 'text-')} font-bold`}>
-                                            แจ้งเตือนระดับสต็อก ({alert.type === 'MAX' ? 'เกินกำหนด' : 'ต่ำกว่าเกณฑ์'})
-                                        </h3>
-                                        <p className={`${alert.color} text-sm mt-1 font-medium`}>
-                                            พาเลท {alert.palletName} ปัจจุบันมี {alert.qty} ตัว
+                                        <b>แจ้งเตือนระดับสต็อก ({alert.type === 'MAX' ? 'เกินกำหนด' : 'ต่ำกว่าเกณฑ์'})</b>
+                                        <div style={{ fontSize: 14, marginTop: 2 }}>
+                                            {alert.palletName} มี {alert.qty.toLocaleString()} ตัว
                                             {alert.type === 'MAX'
-                                                ? ` (สูงกว่าค่า Max ที่ตั้งไว้ ${alert.limit} ตัว)`
-                                                : ` (ต่ำกว่าค่า Min ที่ตั้งไว้ ${alert.limit} ตัว)`}
-                                            กรุณาตรวจสอบและดำเนินการ
-                                        </p>
+                                                ? ` (สูงกว่าค่าสูงสุดที่ตั้งไว้ ${alert.limit} ตัว)`
+                                                : ` (ต่ำกว่าค่าต่ำสุดที่ตั้งไว้ ${alert.limit} ตัว)`}
+                                            {' '}กรุณาตรวจสอบ
+                                        </div>
                                     </div>
                                 </div>
                             ))}
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <StatsCard
-                            title="ยอดรวมสต็อกในสาขา (Fleet)"
+                            title="ยอดรวมในสาขา"
                             value={stats.totalStock}
                             confirmedValue={stats.totalStock - stats.totalPending}
                             pendingValue={stats.totalPending}
                             icon={Package}
                             color="bg-slate-900"
                             textColor="text-slate-900"
-                            subtext="Excluding Partner Balances"
+                            subtext="ไม่รวมยอดค้างคู่ค้า"
                         />
                         {PALLET_TYPES.map(pt => {
                             const palletStats = stats[pt.id] || { total: 0, confirmed: 0, pending: 0 };
-                            const colorMap: Record<string, string> = {
-                                'bg-red-600': 'text-red-600', 'bg-yellow-400': 'text-amber-600', 'bg-blue-400': 'text-blue-600',
-                                'bg-orange-500': 'text-orange-600', 'bg-gray-400': 'text-gray-600', 'bg-teal-500': 'text-teal-600',
-                                'bg-indigo-500': 'text-indigo-600',
-                            };
                             return (
                                 <StatsCard
                                     key={pt.id}
-                                    title={pt.name}
+                                    title={PALLET_SHORT[pt.id] || pt.name}
                                     value={palletStats.total}
                                     confirmedValue={palletStats.confirmed}
                                     pendingValue={palletStats.pending}
                                     icon={Package}
                                     color={pt.color}
-                                    textColor={colorMap[pt.color] || 'text-slate-600'}
-                                    subtext={palletStats.total < 0 ? "⚠️ สต็อกติดลบ" : "Physical Stock"}
+                                    textColor="text-slate-900"
+                                    subtext={palletStats.total < 0 ? 'สต็อกติดลบ' : 'ยอดในคลัง'}
                                     alert={alerts.some(a => a.palletName.includes(pt.name))}
                                 />
                             );
@@ -365,249 +379,123 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
 
             <StockThresholdChart stock={stock} thresholds={thresholds} selectedBranch={selectedBranch} />
 
-            <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-top-4">
-                <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
-                            <ShieldCheck size={20} />
-                        </div>
-                        <div>
-                            <h3 className="text-lg font-black text-slate-800">Executive Partner Summary</h3>
-                            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-0.5">สรุปยอดค้างและเรทค่าเช่าปัจจุบัน</p>
-                        </div>
+            <div className="pm-card" style={{ padding: 16 }}>
+                <div className="flex items-center gap-3 mb-3">
+                    <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center' }}><ShieldCheck size={20} /></div>
+                    <div>
+                        <h3 className="pm-h">สรุปยอดค้างคู่ค้า (ผู้บริหาร)</h3>
+                        <p className="pm-sub" style={{ fontSize: 13 }}>ยอดค้างและอัตราค่าเช่าปัจจุบัน</p>
                     </div>
                 </div>
-                {/* Desktop Table View */}
+                {/* จอใหญ่ : ตาราง */}
                 <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="pm-table">
                         <thead>
-                            <tr className="bg-slate-50 border-b border-slate-100 text-slate-500">
-                                <th className="p-4 text-left font-black uppercase tracking-widest text-[10px]">คู่ค้า (Partner)</th>
-                                <th className="p-4 text-center font-black uppercase tracking-widest text-[10px]">สต็อกคงเหลือ (ยอดต้องคืน)</th>
-                                <th className="p-4 text-center font-black uppercase tracking-widest text-[10px]">เรทราคาปัจจุบัน</th>
-                                <th className="p-4 text-left font-black uppercase tracking-widest text-[10px]">หมายเหตุ / สถานะ (Status)</th>
+                            <tr>
+                                <th>คู่ค้า</th>
+                                <th className="pm-r">ยอดค้าง (ต้องคืน)</th>
+                                <th>ค่าเช่า / อัตรา</th>
+                                <th>แยกตามชนิด</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {['loscam_wangnoi', 'sino', 'lamsoon', 'ufc', 'loxley', 'kopee', 'hiq_th'].map(partnerId => {
-                                const partner = [...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (Main Account)', type: 'provider' }].find(p => p.id === partnerId);
-                                if (!partner) return null;
-
-                                const partnerPallets = Object.entries(agingAnalysis.partnerSummaries)
-                                    .filter(([key]) => key.startsWith(partnerId + '_'))
-                                    .map(([, s]) => s);
-
-                                const totalDebt = partnerPallets.reduce((sum, s) => sum + (s.openQty || 0), 0);
-                                const totalRent = partnerPallets.reduce((sum, s) => sum + (s.rent || 0), 0);
-                                const maxRate = Math.max(...partnerPallets.map(s => s.currentRate || 0), 0);
-
-                                return (
-                                    <tr key={partnerId} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="p-4">
-                                            <div className="font-black text-slate-900">{partnerId === 'loscam_wangnoi' ? 'Loscam (Main Account)' : partner.name}</div>
-                                            <div className="text-[10px] text-slate-400 font-bold uppercase">
-                                                {partnerId === 'loscam_wangnoi' ? 'Aggregated Account' :
-                                                    partnerId === 'sino' ? 'ยืมใช้ / คืนตามกำหนด' :
-                                                    partner.type === 'provider' ? 'เรายืมจากเขา (Provider)' : 'ส่วนงานลูกค้า (Customer)'}
-                                            </div>
-                                        </td>
-                                        <td className="p-4 text-center">
-                                            <span className={`text-xl font-black ${totalDebt !== 0 ? 'text-slate-900' : 'text-slate-300'}`}>
-                                                {totalDebt.toLocaleString()}
-                                            </span>
-                                            <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                                        </td>
-                                        <td className="p-4 text-center">
-                                            {totalRent > 0 ? (
-                                                <div className="inline-flex items-center px-3 py-1 bg-red-50 text-red-700 rounded-full font-black text-xs">
-                                                    ฿{totalRent.toLocaleString()}
-                                                </div>
-                                            ) : partnerId === 'loscam_wangnoi' ? (
-                                                <div className="inline-flex items-center px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full font-black text-xs">
-                                                    ฿{maxRate.toFixed(2)} / วัน
-                                                </div>
-                                            ) : partnerId === 'sino' ? (
-                                                <div className="inline-flex items-center px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full font-black text-xs">
-                                                    ฟรี (10 วัน)
-                                                </div>
-                                            ) : (
-                                                <div className="inline-flex items-center px-3 py-1 bg-slate-100 text-slate-500 rounded-full font-black text-xs">
-                                                    ไม่มีค่าเช่า
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="p-4">
-                                            <div className="flex flex-wrap gap-1">
-                                                {partnerPallets.length > 0 ? partnerPallets.map((s, idx) => (
-                                                    <span key={idx} className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${s.openQty !== 0 ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-slate-300'}`}>
-                                                        {s.palletId.replace('loscam_', '').toUpperCase()}: {s.openQty} ตัว
-                                                    </span>
-                                                )) : <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Normal (No Debt)</span>}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
+                        <tbody>
+                            {partnerRows.map(r => (
+                                <tr key={r.partnerId}>
+                                    <td><b>{r.name}</b><div className="pm-sub">{r.kind}</div></td>
+                                    <td className="pm-r pm-num"><b style={{ fontSize: 18, color: r.totalDebt !== 0 ? 'var(--pm-ink)' : '#B5BED3' }}>{r.totalDebt.toLocaleString()}</b> <span className="pm-sub">ตัว</span></td>
+                                    <td>{r.rate}</td>
+                                    <td><div className="flex flex-wrap gap-1">{r.chips}</div></td>
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 </div>
-
-                {/* Mobile Card View */}
-                <div className="md:hidden space-y-4">
-                    {['loscam_wangnoi', 'sino', 'lamsoon', 'ufc', 'loxley', 'kopee', 'hiq_th'].map(partnerId => {
-                        const partner = [...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (Main Account)', type: 'provider' }].find(p => p.id === partnerId);
-                        if (!partner) return null;
-
-                        const partnerPallets = Object.entries(agingAnalysis.partnerSummaries)
-                            .filter(([key]) => key.startsWith(partnerId + '_'))
-                            .map(([, s]) => s);
-
-                        const totalDebt = partnerPallets.reduce((sum, s) => sum + (s.openQty || 0), 0);
-                        const totalRent = partnerPallets.reduce((sum, s) => sum + (s.rent || 0), 0);
-                        const maxRate = Math.max(...partnerPallets.map(s => s.currentRate || 0), 0);
-
-                        return (
-                            <div key={partnerId} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                                <div className="flex justify-between items-start mb-3">
-                                    <div>
-                                        <div className="font-black text-slate-900 text-sm">{partnerId === 'loscam_wangnoi' ? 'Loscam (Main Account)' : partner.name}</div>
-                                        <div className="text-[9px] text-slate-400 font-bold uppercase">
-                                            {partnerId === 'loscam_wangnoi' ? 'Aggregated' : partnerId === 'sino' ? 'Sino Pacific' : partner.type === 'provider' ? 'Provider' : 'Customer'}
-                                        </div>
-                                    </div>
-                                    <div className="text-right">
-                                        <div className={`text-lg font-black ${totalDebt !== 0 ? 'text-slate-900' : 'text-slate-300'}`}>
-                                            {totalDebt.toLocaleString()}
-                                            <span className="text-[10px] ml-1 font-bold text-slate-400 uppercase">Qty</span>
-                                        </div>
-                                    </div>
+                {/* มือถือ : รายการ */}
+                <div className="md:hidden">
+                    {partnerRows.map(r => (
+                        <div key={r.partnerId} style={{ padding: '12px 2px', borderTop: '1px solid #EEF2F8' }}>
+                            <div className="flex items-start gap-2">
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ fontWeight: 600, fontSize: 15 }}>{r.name}</div>
+                                    <div className="pm-sub">{r.kind}</div>
                                 </div>
-                                <div className="flex items-center justify-between mb-3">
-                                    <div className="text-[10px] font-bold text-slate-400">Current Rate:</div>
-                                    {totalRent > 0 ? (
-                                        <div className="px-3 py-1 bg-red-50 text-red-700 rounded-full font-black text-xs">
-                                            ฿{totalRent.toLocaleString()}
-                                        </div>
-                                    ) : partnerId === 'loscam_wangnoi' ? (
-                                        <div className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full font-black text-xs">
-                                            ฿{maxRate.toFixed(2)}/Day
-                                        </div>
-                                    ) : (
-                                        <div className="px-3 py-1 bg-slate-200 text-slate-500 rounded-full font-black text-xs">
-                                            {partnerId === 'sino' ? 'Free 10D' : 'No Rental'}
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="flex flex-wrap gap-1">
-                                    {partnerPallets.map((s, idx) => (
-                                        <span key={idx} className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${s.openQty !== 0 ? 'bg-white text-slate-600 border border-slate-100' : 'bg-transparent text-slate-300'}`}>
-                                            {s.palletId.replace('loscam_', '').toUpperCase()}: {s.openQty}
-                                        </span>
-                                    ))}
+                                <div className="text-right">
+                                    <b className="pm-num" style={{ fontSize: 20, color: r.totalDebt !== 0 ? 'var(--pm-ink)' : '#B5BED3' }}>{r.totalDebt.toLocaleString()}</b> <span className="pm-sub">ตัว</span>
                                 </div>
                             </div>
-                        );
-                    })}
+                            <div className="flex flex-wrap items-center gap-1 mt-2">{r.rate}{r.chips}</div>
+                        </div>
+                    ))}
                 </div>
             </div>
 
-            <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-bottom-4">
-                <div className="flex items-center gap-3 mb-6 border-b border-slate-50 pb-4">
-                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                        <Layers size={20} />
-                    </div>
+            <div className="pm-card" style={{ padding: 16 }}>
+                <div className="flex items-center gap-3 mb-3">
+                    <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center' }}><Layers size={20} /></div>
                     <div>
-                        <h3 className="text-lg font-black text-slate-800">Branch Stock Breakdown</h3>
-                        <p className="text-sm text-slate-500">รายละเอียดสต็อกรายสาขา (Detailed Stock per Branch)</p>
+                        <h3 className="pm-h">ยอดรายสาขา</h3>
+                        <p className="pm-sub" style={{ fontSize: 13 }}>ยอดในคลังของแต่ละสาขา แยกตามชนิดพาเลท</p>
                     </div>
                 </div>
-                {/* Desktop View */}
+                {/* จอใหญ่ : ตาราง */}
                 <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="pm-table">
                         <thead>
-                            <tr className="bg-slate-50 border-b border-slate-100 text-slate-500">
-                                <th className="p-4 text-left font-bold rounded-tl-xl">Branch Name</th>
-                                {PALLET_TYPES.map((pt, idx) => {
-                                    const thColorMap: Record<string, string> = {
-                                        'bg-red-600': 'text-red-600', 'bg-yellow-400': 'text-amber-500', 'bg-blue-400': 'text-blue-600',
-                                        'bg-orange-500': 'text-orange-500', 'bg-gray-400': 'text-slate-600', 'bg-teal-500': 'text-teal-600',
-                                        'bg-indigo-500': 'text-indigo-600',
-                                    };
-                                    return (
-                                        <th key={pt.id} className={`p-4 text-center font-bold ${thColorMap[pt.color] || 'text-slate-600'} ${idx === PALLET_TYPES.length - 1 ? 'rounded-tr-xl' : ''}`}>
-                                            {pt.name.length > 15 ? pt.name.split(' ')[0] : pt.name}
-                                        </th>
-                                    );
-                                })}
-                                <th className="p-4 text-center font-black text-slate-800">Total</th>
+                            <tr>
+                                <th>สาขา</th>
+                                {PALLET_TYPES.map(pt => (
+                                    <th key={pt.id} className="pm-r">
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                            <i className="pm-dot" style={{ background: PALLET_DOT[pt.id], width: 10, height: 10, borderRadius: 3 }} />
+                                            {PALLET_SHORT[pt.id] || pt.name}
+                                        </span>
+                                    </th>
+                                ))}
+                                <th className="pm-r">รวม</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {BRANCHES
-                                .filter(b => ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms'].includes(b.id))
-                                .map(branch => {
-                                    const branchStock = stock[branch.id] || {};
-                                    const getQty = (id: PalletId) => branchStock[id] || 0;
-                                    const total = PALLET_TYPES.reduce((sum, pt) => sum + getQty(pt.id), 0);
-
-                                    return (
-                                        <tr key={branch.id} className="hover:bg-slate-50/80 transition-colors">
-                                            <td className="p-4 font-bold text-slate-800 border-r border-slate-50">{branch.name}</td>
-                                            {PALLET_TYPES.map(pt => (
-                                                <td key={pt.id} className="p-4 text-center font-mono text-slate-600">{getQty(pt.id)}</td>
-                                            ))}
-                                            <td className="p-4 text-center font-black text-slate-900 bg-slate-50/50">{total}</td>
-                                        </tr>
-                                    );
-                                })}
-                        </tbody>
-                        <tfoot className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-200">
-                            <tr>
-                                <td className="p-4 text-right">GRAND TOTAL</td>
+                        <tbody>
+                            {branchRows.map(({ branch, getQty, total }) => (
+                                <tr key={branch.id}>
+                                    <td><b>{branch.name}</b></td>
+                                    {PALLET_TYPES.map(pt => (
+                                        <td key={pt.id} className="pm-r">{qtyCell(getQty(pt.id))}</td>
+                                    ))}
+                                    <td className="pm-r" style={{ background: '#F8FAFE' }}><b className="pm-num">{total.toLocaleString()}</b></td>
+                                </tr>
+                            ))}
+                            <tr style={{ background: '#F8FAFE' }}>
+                                <td><b>รวมทั้งหมด</b></td>
                                 {PALLET_TYPES.map(pt => (
-                                    <td key={pt.id} className="p-4 text-center">{stats[pt.id]?.confirmed || 0}</td>
+                                    <td key={pt.id} className="pm-r"><b className="pm-num">{(stats[pt.id]?.confirmed || 0).toLocaleString()}</b></td>
                                 ))}
-                                <td className="p-4 text-center">{stats.totalStock - stats.totalPending}</td>
+                                <td className="pm-r"><b className="pm-num">{(stats.totalStock - stats.totalPending).toLocaleString()}</b></td>
                             </tr>
-                        </tfoot>
+                        </tbody>
                     </table>
                 </div>
 
-                {/* Mobile View */}
-                <div className="md:hidden space-y-3">
-                    {BRANCHES
-                        .filter(b => ['hub_nw', 'sai3', 'kpp', 'cm', 'plk', 'maintenance_stock', 'scrap_stock', 'ekp', 'ms'].includes(b.id))
-                        .map(branch => {
-                            const branchStock = stock[branch.id] || {};
-                            const getQty = (id: PalletId) => branchStock[id] || 0;
-                            const total = PALLET_TYPES.reduce((sum, pt) => sum + getQty(pt.id), 0);
-                            const mobileColorMap: Record<string, string> = {
-                                'bg-red-600': 'text-red-500', 'bg-yellow-400': 'text-amber-500', 'bg-blue-400': 'text-blue-500',
-                                'bg-orange-500': 'text-orange-500', 'bg-gray-400': 'text-slate-500', 'bg-teal-500': 'text-teal-500',
-                                'bg-indigo-500': 'text-indigo-500',
-                            };
-
-                            return (
-                                <div key={branch.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                                    <div className="flex justify-between items-center mb-3">
-                                        <span className="font-bold text-slate-900">{branch.name}</span>
-                                        <span className="px-3 py-1 bg-white rounded-full text-xs font-black text-slate-800 shadow-sm border border-slate-100">
-                                            Total: {total}
-                                        </span>
+                {/* มือถือ : การ์ดต่อสาขา */}
+                <div className="md:hidden space-y-2">
+                    {branchRows.map(({ branch, getQty, total }) => (
+                        <div key={branch.id} style={{ padding: 12, borderRadius: 14, background: '#F8FAFE', border: '1px solid #EEF2F8' }}>
+                            <div className="flex justify-between items-center mb-2 gap-2">
+                                <span style={{ fontWeight: 600, fontSize: 15, minWidth: 0 }}>{branch.name}</span>
+                                <span className="pm-pill pm-p-blue pm-num" style={{ flex: 'none' }}>รวม {total.toLocaleString()}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {PALLET_TYPES.map(pt => (
+                                    <div key={pt.id} style={{ background: '#fff', borderRadius: 10, padding: '6px 8px', minWidth: 0 }}>
+                                        <div className="pm-sub" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            <i className="pm-dot" style={{ background: PALLET_DOT[pt.id], width: 8, height: 8, borderRadius: 2, flex: 'none' }} />
+                                            {PALLET_SHORT[pt.id] || pt.name}
+                                        </div>
+                                        <div style={{ fontSize: 16 }}>{qtyCell(getQty(pt.id))}</div>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-2">
-                                        {PALLET_TYPES.map(pt => (
-                                            <div key={pt.id} className="text-center p-2 bg-white rounded-lg border border-slate-50">
-                                                <div className={`text-[9px] font-bold uppercase ${mobileColorMap[pt.color] || 'text-slate-500'}`}>
-                                                    {pt.id === 'cargo_net' ? 'NET' : pt.id.replace('loscam_', '').replace('plastic_circular', 'PLA').replace('general', 'GEN').substring(0, 3).toUpperCase()}
-                                                </div>
-                                                <div className="text-sm font-black text-slate-700">{getQty(pt.id)}</div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            );
-                        })}
+                                ))}
+                            </div>
+                        </div>
+                    ))}
                 </div>
             </div>
 
@@ -617,7 +505,7 @@ const Dashboard: React.FC<DashboardProps> = ({ stock, selectedBranch, transactio
                 )}
                 totalStock={stats.totalStock}
             />
-        </div >
+        </div>
     );
 };
 

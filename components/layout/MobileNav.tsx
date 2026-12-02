@@ -1,63 +1,46 @@
 import React from 'react';
-import { LayoutDashboard, ArrowRightLeft, Wrench, BarChart3, List, Home, Trash2, FileBarChart2 } from 'lucide-react';
+import { House, ArrowDownToLine, ArrowUpFromLine, ScanLine, List } from 'lucide-react';
+// @ts-ignore
+import Swal from 'sweetalert2';
 import { BranchId, User } from '../../types';
+import type { MovementJob } from '../movements/MovementTab';
+
+type Tab = 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report';
 
 interface MobileNavProps {
-    activeTab: 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report';
-    setActiveTab: (tab: 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report') => void;
+    activeTab: Tab;
+    setActiveTab: (tab: Tab) => void;
     selectedBranch: BranchId | 'ALL';
     currentUser: User | null;
+    movementJob?: MovementJob;
+    setMovementJob?: (j: MovementJob) => void;
+    onScan?: () => void;
 }
 
-const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, selectedBranch, currentUser }) => {
+/**
+ * แถบล่างมือถือ (แบบ M1–M5) : หน้าแรก · รับเข้า · [สแกน สีทอง] · ส่งออก · เอกสาร
+ * ข้อแตกต่างจากแบบที่ตั้งใจ : แบบมีปุ่ม "นับ" แต่หน้านับสต็อกเป็นงานระยะ 2 ยังไม่มี → ใช้ "เอกสาร" ไว้ก่อน
+ */
+const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, selectedBranch, movementJob, setMovementJob, onScan }) => {
+    const goJob = (j: MovementJob) => {
+        if (selectedBranch === 'ALL') {
+            Swal.fire({ icon: 'info', title: 'เลือกสาขาก่อน', text: 'ที่หน้าแรก กดชิปสาขา แล้วเลือกสาขาที่จะทำรายการ', confirmButtonColor: '#0A4FE0' });
+            setActiveTab('home');
+            return;
+        }
+        setMovementJob?.(j);
+        setActiveTab('record');
+    };
+    const onRecv = activeTab === 'record' && movementJob === 'receive';
+    const onSend = activeTab === 'record' && movementJob === 'send';
     return (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50 flex justify-around p-2 pb-safe">
-            <button onClick={() => setActiveTab('home')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'home' ? 'text-blue-600' : 'text-slate-400'}`}>
-                <Home size={22} />
-                <span className="text-[10px] font-bold mt-1">Home</span>
-            </button>
-
-            <button onClick={() => setActiveTab('inventory')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'inventory' ? 'text-blue-600' : 'text-slate-400'}`}>
-                <LayoutDashboard size={22} />
-                <span className="text-[10px] font-bold mt-1">Inv</span>
-            </button>
-
-            <button onClick={() => setActiveTab('dashboard')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'dashboard' ? 'text-blue-600' : 'text-slate-400'}`}>
-                <LayoutDashboard size={22} />
-                <span className="text-[10px] font-bold mt-1">Dash</span>
-            </button>
-
-            {(selectedBranch !== 'ALL') && (
-                <button onClick={() => setActiveTab('record')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'record' ? 'text-blue-600' : 'text-slate-400'}`}>
-                    <ArrowRightLeft size={22} />
-                    <span className="text-[10px] font-bold mt-1">Move</span>
-                </button>
-            )}
-
-            {(currentUser?.role === 'ADMIN' || currentUser?.branchId === 'hub_nw' || currentUser?.branchId === 'maintenance_stock') && (
-                <button onClick={() => setActiveTab('maintenance')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'maintenance' ? 'text-blue-600' : 'text-slate-400'}`}>
-                    <Wrench size={22} />
-                    <span className="text-[10px] font-bold mt-1">Maint</span>
-                </button>
-            )}
-
-            {(currentUser?.role === 'ADMIN' || currentUser?.branchId === 'maintenance_stock') && (
-                <button onClick={() => setActiveTab('scrapsales')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'scrapsales' ? 'text-emerald-600' : 'text-slate-400'}`}>
-                    <Trash2 size={22} />
-                    <span className="text-[10px] font-bold mt-1">Scrap</span>
-                </button>
-            )}
-
-            <button onClick={() => setActiveTab('report')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'report' ? 'text-emerald-600' : 'text-slate-400'}`}>
-                <FileBarChart2 size={22} />
-                <span className="text-[10px] font-bold mt-1">Report</span>
-            </button>
-
-            <button onClick={() => setActiveTab('history')} className={`p-2 rounded-lg flex flex-col items-center ${activeTab === 'history' ? 'text-blue-600' : 'text-slate-400'}`}>
-                <List size={22} />
-                <span className="text-[10px] font-bold mt-1">Logs</span>
-            </button>
-        </div>
+        <nav className="pm-nav md:hidden fixed bottom-0 left-0 right-0 z-50" style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }} aria-label="เมนูหลัก">
+            <button type="button" className={`pm-tab ${activeTab === 'home' ? 'pm-on' : ''}`} onClick={() => setActiveTab('home')}><House size={22} />หน้าแรก</button>
+            <button type="button" className={`pm-tab ${onRecv ? 'pm-on' : ''}`} onClick={() => goJob('receive')}><ArrowDownToLine size={22} />รับเข้า</button>
+            <button type="button" className="pm-fab" onClick={onScan} aria-label="สแกน QR ใบโอนเพื่อรับของ" title="สแกน QR"><ScanLine size={28} /></button>
+            <button type="button" className={`pm-tab ${onSend ? 'pm-on' : ''}`} onClick={() => goJob('send')}><ArrowUpFromLine size={22} />ส่งออก</button>
+            <button type="button" className={`pm-tab ${activeTab === 'history' ? 'pm-on' : ''}`} onClick={() => setActiveTab('history')}><List size={22} />เอกสาร</button>
+        </nav>
     );
 };
 

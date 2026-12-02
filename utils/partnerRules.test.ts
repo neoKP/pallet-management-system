@@ -65,10 +65,11 @@ describe('คู่ค้าอื่นต้องไม่ถูกกระ�
         expect(isBranchAllowed(loscam, 'hub_nw', 'IN')).toBe(false);
     });
 
-    it('ล่ำสูง: ทำได้ที่สาย 3 และนครสวรรค์ตามเดิม', () => {
+    it('ล่ำสูง: รับเข้าเฉพาะสาย 3 · คืนได้ที่สาย 3 และนครสวรรค์ (ตรงฟอร์มเดิม + ข้อมูลจริง 2 ธ.ค. 69)', () => {
         const lamsoon = findPartner('lamsoon');
         expect(isBranchAllowed(lamsoon, 'sai3', 'IN')).toBe(true);
-        expect(isBranchAllowed(lamsoon, 'hub_nw', 'IN')).toBe(true);
+        expect(isBranchAllowed(lamsoon, 'hub_nw', 'IN')).toBe(false);
+        expect(isBranchAllowed(lamsoon, 'hub_nw', 'OUT')).toBe(true);
         expect(isBranchAllowed(lamsoon, 'plk', 'IN')).toBe(false);
     });
 });

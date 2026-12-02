@@ -1,195 +1,140 @@
-import React from 'react';
-import { LayoutDashboard, ArrowRightLeft, Wrench, Menu, Settings, ChevronLeft, ChevronRight, BarChart3, List, Home, Trash2, FileBarChart2 } from 'lucide-react';
+import React, { useMemo } from 'react';
+import {
+    House, ScanLine, Send, PackagePlus, Undo2, Wrench, Hand, Boxes, CircleAlert, History, ChartColumn, FileBarChart2,
+    Settings, ChevronLeft, ChevronRight, Trash2,
+} from 'lucide-react';
 import { BranchId, User } from '../../types';
+import { useStock } from '../../contexts/StockContext';
+import { pendingDocsFor } from '../movements/v2/ReceiveJob';
+import type { MovementJob } from '../movements/MovementTab';
+
+type Tab = 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report';
 
 interface SidebarProps {
-    activeTab: 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report';
-    setActiveTab: (tab: 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report') => void;
+    activeTab: Tab;
+    setActiveTab: (tab: Tab) => void;
     currentUser: User | null;
     selectedBranch: BranchId | 'ALL';
     isCollapsed: boolean;
     setIsCollapsed: (collapsed: boolean) => void;
+    movementJob?: MovementJob;
+    setMovementJob?: (j: MovementJob) => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({
-    activeTab,
-    setActiveTab,
-    currentUser,
-    selectedBranch,
-    isCollapsed,
-    setIsCollapsed
-}) => {
+type Item = { key: string; label: string; icon: React.ElementType; tab: Tab; job?: MovementJob; badge?: number; show?: boolean };
+
+/**
+ * แถบเมนูซ้าย (แบบ W1) : กลุ่ม งานประจำวัน · ควบคุมยอด · ผู้บริหาร
+ * งานรับ - ส่งแยกเป็นเมนูละงาน (1 งาน 1 ปุ่ม) · เมนูที่เลือก = แถบทองด้านซ้าย · สิทธิ์เห็นเมนูเหมือนเดิม
+ * ข้อแตกต่างจากแบบที่ตั้งใจ : "นับสต็อก" (ระยะ 2) ยังไม่มีหน้า → ใช้ "ยอดพาเลทคงเหลือ" ไว้ก่อน
+ */
+const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, currentUser, selectedBranch, isCollapsed, setIsCollapsed, movementJob, setMovementJob }) => {
+    const { transactions } = useStock();
+    const isAdmin = currentUser?.role === 'ADMIN';
+    const canMaintenance = isAdmin || currentUser?.branchId === 'hub_nw' || currentUser?.branchId === 'maintenance_stock';
+    const canScrap = isAdmin || currentUser?.branchId === 'maintenance_stock';
+    const hasBranch = selectedBranch !== 'ALL';
+    const pendingIn = useMemo(() => (hasBranch ? pendingDocsFor(transactions, selectedBranch).length : 0), [transactions, selectedBranch, hasBranch]);
+
+    const groups: { title: string; items: Item[] }[] = [
+        {
+            title: 'งานประจำวัน',
+            items: [
+                { key: 'home', label: 'หน้าแรก', icon: House, tab: 'home' },
+                { key: 'receive', label: 'รับของเข้า (สแกน)', icon: ScanLine, tab: 'record', job: 'receive', badge: pendingIn, show: hasBranch },
+                { key: 'send', label: 'ส่งไปสาขาอื่น', icon: Send, tab: 'record', job: 'send', show: hasBranch },
+                { key: 'partnerIn', label: 'รับจากคู่ค้า', icon: PackagePlus, tab: 'record', job: 'partnerIn', show: hasBranch },
+                { key: 'partnerOut', label: 'คืนคู่ค้า', icon: Undo2, tab: 'record', job: 'partnerOut', show: hasBranch },
+                { key: 'maintenance', label: 'ส่งซ่อม / ซาก', icon: Wrench, tab: 'maintenance', show: canMaintenance },
+                { key: 'requests', label: 'ใบขอพาเลท', icon: Hand, tab: 'record', job: 'requests', show: hasBranch },
+            ],
+        },
+        {
+            title: 'ควบคุมยอด',
+            items: [
+                { key: 'inventory', label: 'ยอดพาเลทคงเหลือ', icon: Boxes, tab: 'inventory' },
+                { key: 'review', label: 'รอตรวจสอบ', icon: CircleAlert, tab: 'record', job: 'hub', show: hasBranch },
+                { key: 'history', label: 'เอกสาร / ประวัติ', icon: History, tab: 'history' },
+            ],
+        },
+        {
+            title: 'ผู้บริหาร',
+            items: [
+                { key: 'dashboard', label: 'ภาพรวม / แดชบอร์ด', icon: ChartColumn, tab: 'dashboard' },
+                { key: 'report', label: 'รายงานพาเลท', icon: FileBarChart2, tab: 'report' },
+                { key: 'scrapsales', label: 'ขายซาก', icon: Trash2, tab: 'scrapsales', show: canScrap },
+                { key: 'settings', label: 'ตั้งค่า / กติกา', icon: Settings, tab: 'settings', show: isAdmin },
+            ],
+        },
+    ];
+
+    const isOn = (it: Item) => activeTab === it.tab && (it.tab !== 'record' || it.job === movementJob);
+    const go = (it: Item) => { if (it.job) setMovementJob?.(it.job); setActiveTab(it.tab); };
+
     return (
         <aside
-            className={`fixed left-0 top-0 h-screen bg-white border-r border-slate-200 shadow-xl z-50 hidden md:flex flex-col transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${isCollapsed ? 'w-20' : 'w-64'}`}
+            className={`fixed left-0 top-0 h-screen z-50 hidden md:flex flex-col transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-64'}`}
+            style={{ background: 'linear-gradient(180deg, #0B1F5E 0%, #061545 100%)', fontFamily: "'Kanit', sans-serif" }}
             aria-label="Main Sidebar"
         >
-            {/* Logo Section */}
-            <div className={`p-6 border-b border-slate-100 flex items-center gap-3 relative overflow-hidden h-[85px] shrink-0`}>
-                <img
-                    src="/logo.png"
-                    alt="NeoSiam Logo"
-                    className={`rounded-xl shadow-lg shrink-0 transition-all duration-300 ${isCollapsed ? 'h-10 mx-auto' : 'h-12'}`}
-                />
-                {!isCollapsed && (
-                    <h1 className="font-black text-2xl tracking-tight text-slate-800 whitespace-nowrap animate-in fade-in zoom-in-95 duration-500">
-                        Neo<span className="text-blue-600">Siam</span>
-                    </h1>
-                )}
+            {/* โลโก้บนกล่องขาว */}
+            <div className={`shrink-0 ${isCollapsed ? 'p-3' : 'p-4'}`}>
+                <div className={`bg-white rounded-2xl shadow-lg flex flex-col items-center justify-center ${isCollapsed ? 'h-14 px-1' : 'px-3 py-3'}`}>
+                    <img src={isCollapsed ? '/brand/neo-mark.png' : '/brand/neo-siam-logo.png'} alt="NEO SIAM Logistics & Transport"
+                        className={isCollapsed ? 'w-full h-auto' : 'w-full h-auto max-h-[78px] object-contain'} draggable={false} />
+                    {!isCollapsed && <span className="mt-1 text-[12px] font-semibold text-[#0B1F5E] tracking-wide">ระบบบริหารพาเลท</span>}
+                </div>
             </div>
 
-            {/* Collapse Toggle Button */}
             <button
                 onClick={() => setIsCollapsed(!isCollapsed)}
-                className="absolute -right-3 top-20 w-8 h-8 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-200 shadow-lg z-50 transition-all hover:scale-110 cursor-pointer active:scale-95"
-                aria-label={isCollapsed ? "ขยายแถบข้าง" : "พับแถบข้าง"}
-                title={isCollapsed ? "ขยาย" : "พับ"}
+                className="absolute -right-3 top-24 w-8 h-8 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-[#0A4FE0] shadow-lg z-50 cursor-pointer"
+                aria-label={isCollapsed ? 'ขยายแถบข้าง' : 'พับแถบข้าง'}
+                title={isCollapsed ? 'ขยาย' : 'พับ'}
             >
                 {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             </button>
 
-            {/* Navigation Menu */}
-            <nav className="flex-1 p-4 space-y-2 overflow-y-auto overflow-x-hidden custom-scrollbar">
-                {/* Home Menu */}
-                <button
-                    onClick={() => setActiveTab('home')}
-                    title={isCollapsed ? 'หน้าแรก' : ''}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-bold group text-slate-500 hover:bg-blue-50 hover:text-blue-600 cursor-pointer ${isCollapsed ? 'justify-center px-0' : ''}`}
-                >
-                    <Home size={20} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                    {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">กลับหน้าหลัก</span>}
-                </button>
-
-                <div className="border-t border-slate-100 my-2 opacity-50" />
-
-                <button
-                    onClick={() => setActiveTab('inventory')}
-                    title={isCollapsed ? 'Inventory Overview' : ''}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'inventory'
-                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-200'
-                        : 'text-slate-500 hover:bg-slate-50 hover:text-blue-600'
-                        } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                >
-                    <LayoutDashboard size={20} className={activeTab === 'inventory' ? 'text-white' : 'text-slate-400 group-hover:text-blue-600 transition-colors'} />
-                    {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Inventory</span>}
-                </button>
-
-                <button
-                    onClick={() => setActiveTab('dashboard')}
-                    title={isCollapsed ? 'Dashboard' : ''}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'dashboard'
-                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-200'
-                        : 'text-slate-500 hover:bg-slate-50 hover:text-blue-600'
-                        } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                >
-                    <LayoutDashboard size={20} className={activeTab === 'dashboard' ? 'text-white' : 'text-slate-400 group-hover:text-blue-600 transition-colors'} />
-                    {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Dashboard</span>}
-                </button>
-
-                {/* Analytics Menu - Hidden
-                <button
-                    onClick={() => setActiveTab('analytics')}
-                    title={isCollapsed ? 'Analytics' : ''}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'analytics'
-                        ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-purple-200'
-                        : 'text-slate-500 hover:bg-slate-50 hover:text-purple-600'
-                        } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                >
-                    <BarChart3 size={20} className={activeTab === 'analytics' ? 'text-white' : 'text-slate-400 group-hover:text-purple-600 transition-colors'} />
-                    {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Analytics</span>}
-                </button>
-                */}
-
-                <button
-                    onClick={() => setActiveTab('report')}
-                    title={isCollapsed ? 'Pallet Report' : ''}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'report'
-                        ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-200'
-                        : 'text-slate-500 hover:bg-slate-50 hover:text-emerald-600'
-                        } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                >
-                    <FileBarChart2 size={20} className={activeTab === 'report' ? 'text-white' : 'text-slate-400 group-hover:text-emerald-600 transition-colors'} />
-                    {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Pallet Report</span>}
-                </button>
-
-                <button
-                    onClick={() => setActiveTab('history')}
-                    title={isCollapsed ? 'Inventory Log' : ''}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'history'
-                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-200'
-                        : 'text-slate-500 hover:bg-slate-50 hover:text-blue-600'
-                        } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                >
-                    <List size={20} className={activeTab === 'history' ? 'text-white' : 'text-slate-400 group-hover:text-blue-600 transition-colors'} />
-                    {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Inventory Log</span>}
-                </button>
-
-                {selectedBranch !== 'ALL' && (
-                    <button
-                        onClick={() => setActiveTab('record')}
-                        title={isCollapsed ? 'Movement' : ''}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'record'
-                            ? 'bg-blue-600 text-white shadow-lg shadow-blue-200'
-                            : 'text-slate-500 hover:bg-slate-50 hover:text-blue-600'
-                            } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                    >
-                        <ArrowRightLeft size={20} className={activeTab === 'record' ? 'text-white' : 'text-slate-400 group-hover:text-blue-600 transition-colors'} />
-                        {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Movement</span>}
-                    </button>
-                )}
-
-                {/* Maintenance Menu */}
-                {(currentUser?.role === 'ADMIN' || currentUser?.branchId === 'hub_nw' || currentUser?.branchId === 'maintenance_stock') && (
-                    <button
-                        onClick={() => setActiveTab('maintenance')}
-                        title={isCollapsed ? 'Maintenance' : ''}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'maintenance'
-                            ? 'bg-blue-600 text-white shadow-lg shadow-blue-200'
-                            : 'text-slate-500 hover:bg-slate-50 hover:text-blue-600'
-                            } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                    >
-                        <Wrench size={20} className={activeTab === 'maintenance' ? 'text-white' : 'text-slate-400 group-hover:text-blue-600 transition-colors'} />
-                        {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">Maintenance</span>}
-                    </button>
-                )}
-
-                {/* Scrap Sales Menu */}
-                {(currentUser?.role === 'ADMIN' || currentUser?.branchId === 'maintenance_stock') && (
-                    <button
-                        onClick={() => setActiveTab('scrapsales')}
-                        title={isCollapsed ? 'ขายซาก' : ''}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'scrapsales'
-                            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-200'
-                            : 'text-slate-500 hover:bg-slate-50 hover:text-emerald-600'
-                            } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                    >
-                        <Trash2 size={20} className={activeTab === 'scrapsales' ? 'text-white' : 'text-slate-400 group-hover:text-emerald-600 transition-colors'} />
-                        {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300">ขายซาก (Scrap)</span>}
-                    </button>
-                )}
-
-                {/* Settings Menu */}
-                {currentUser?.role === 'ADMIN' && (
-                    <button
-                        onClick={() => setActiveTab('settings')}
-                        title={isCollapsed ? 'System Settings' : ''}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-bold group cursor-pointer ${activeTab === 'settings'
-                            ? 'bg-slate-900 text-white shadow-lg shadow-slate-200'
-                            : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                    >
-                        <Settings size={20} className={activeTab === 'settings' ? 'text-white' : 'text-slate-400 group-hover:text-slate-900 transition-colors'} />
-                        {!isCollapsed && <span className="whitespace-nowrap animate-in fade-in slide-in-from-left-4 duration-300 text-xs">System Settings</span>}
-                    </button>
-                )}
+            <nav className="flex-1 overflow-y-auto overflow-x-hidden pb-4">
+                {groups.map(g => {
+                    const items = g.items.filter(i => i.show !== false);
+                    if (!items.length) return null;
+                    return (
+                        <div key={g.title}>
+                            {!isCollapsed ? <div className="px-5 pt-3 pb-1 text-[11px] tracking-wider text-[#7F8DB8]">{g.title}</div>
+                                : <div className="mx-4 my-2 border-t border-white/10" />}
+                            {items.map(it => {
+                                const on = isOn(it);
+                                return (
+                                    <button
+                                        key={it.key}
+                                        onClick={() => go(it)}
+                                        title={isCollapsed ? it.label : undefined}
+                                        className={`relative w-full flex items-center gap-3 py-2.5 text-[15px] transition-colors cursor-pointer
+                                            ${isCollapsed ? 'justify-center px-0' : 'px-5'}
+                                            ${on ? 'bg-white/10 text-white font-semibold' : 'text-[#C9D3EE] hover:bg-white/5 hover:text-white'}`}
+                                    >
+                                        {on && <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-[#F5C518]" />}
+                                        <it.icon size={20} className={on ? 'text-[#F5C518]' : ''} />
+                                        {!isCollapsed && <span className="whitespace-nowrap">{it.label}</span>}
+                                        {!!it.badge && (
+                                            <span className={`${isCollapsed ? 'absolute top-1 right-3' : 'ml-auto'} bg-[#F5C518] text-[#2B1D00] rounded-full text-[12px] font-bold px-2`}>{it.badge}</span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    );
+                })}
             </nav>
 
-            {/* Footer / Version Info */}
-            <div className={`p-6 border-t border-slate-100 transition-all duration-300 ${isCollapsed ? 'px-2' : ''}`}>
-                <div className={`text-slate-400 font-medium text-center transition-all duration-300 selection:bg-transparent ${isCollapsed ? 'text-[8px]' : 'text-[10px]'}`}>
-                    {isCollapsed ? 'Neo' : 'Pallet Management System v1.0'}
-                    {!isCollapsed && <div className="mt-1 opacity-50">Dev by Paweewat Phosanga</div>}
-                </div>
+            <div className={`border-t border-white/10 text-[#7F8DB8] ${isCollapsed ? 'px-2 py-3 text-center text-[10px]' : 'px-5 py-4 text-[11px] leading-relaxed'}`}>
+                {isCollapsed ? 'NEO' : (
+                    <>
+                        <div>ตรวจยอดกับประวัติ : ทุกคืน 02:00 น.</div>
+                        <div className="opacity-80">© NEO SIAM Logistics &amp; Transport</div>
+                    </>
+                )}
             </div>
         </aside>
     );

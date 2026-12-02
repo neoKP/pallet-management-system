@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Settings, MapPin, Package, Plus, Trash2, Save, Building2, Truck, X, Send, Wrench, ShieldCheck, Search } from 'lucide-react';
+import { Settings, MapPin, Package, Plus, Trash2, Save, Building2, Truck, X, Send, Wrench, ShieldCheck, Lock, SlidersHorizontal } from 'lucide-react';
 import * as firebaseService from '../../services/firebase';
 import { PalletType, Branch, Partner, BranchId, User } from '../../types';
 import { useStock } from '../../contexts/StockContext';
@@ -11,6 +11,7 @@ import * as telegramService from '../../services/telegramService';
 import { isCountFreezeActive } from '../../utils/auditControls';
 import { StockValidationError } from '../../utils/stockMutation';
 import Swal from 'sweetalert2';
+import StaffNamesEditor from './StaffNamesEditor';
 
 type SettingsSection = 'pallets' | 'locations' | 'thresholds' | 'telegram' | 'admin' | 'developer';
 
@@ -62,11 +63,11 @@ const SettingsTab: React.FC = () => {
         try {
             await firebaseService.addMasterData('pallets', pallet);
             setIsAddModalOpen(false);
-            Swal.fire('Success', 'Pallet type added successfully', 'success');
+            Swal.fire('สำเร็จ', 'เพิ่มชนิดพาเลทแล้ว', 'success');
             setNewPallet({ material: 'wood', isRental: false, color: '#cccccc' }); // Reset form
         } catch (error) {
             console.error(error);
-            Swal.fire('Error', 'Failed to add pallet type', 'error');
+            Swal.fire('ผิดพลาด', 'เพิ่มชนิดพาเลทไม่สำเร็จ', 'error');
         }
     };
 
@@ -92,11 +93,11 @@ const SettingsTab: React.FC = () => {
                 await firebaseService.addMasterData('partners', newPartner);
             }
             setIsAddModalOpen(false);
-            Swal.fire('Success', 'Location added successfully', 'success');
+            Swal.fire('สำเร็จ', 'เพิ่มสาขา / คู่ค้าแล้ว', 'success');
             setNewLocation({ name: '', type: 'internal', subType: 'BRANCH' }); // Reset form
         } catch (error) {
             console.error(error);
-            Swal.fire('Error', 'Failed to add location', 'error');
+            Swal.fire('ผิดพลาด', 'เพิ่มสาขา / คู่ค้าไม่สำเร็จ', 'error');
         }
     };
 
@@ -195,7 +196,7 @@ const SettingsTab: React.FC = () => {
         if (section === 'telegram' || section === 'developer' || section === 'admin' || section === 'thresholds') {
             const { value: password } = await Swal.fire({
                 title: 'การเข้าถึงส่วนที่จำกัด',
-                text: `กรุณาใส่รหัสผ่านของบัญชีคุณ (รหัสเดียวกับตอนล็อกอิน) เพื่อเข้าใช้งานส่วน ${section === 'telegram' ? 'ตั้งค่า Telegram' : section === 'admin' ? 'Admin Control Panel' : section === 'thresholds' ? 'ตั้งค่า Thresholds' : 'Developer & Recovery'}`,
+                text: `กรุณาใส่รหัสผ่านของบัญชีคุณ (รหัสเดียวกับตอนล็อกอิน) เพื่อเข้าใช้งานส่วน ${section === 'telegram' ? 'ตั้งค่า Telegram' : section === 'admin' ? 'ปรับยอด (Admin)' : section === 'thresholds' ? 'เกณฑ์สต็อก' : 'เครื่องมือผู้ดูแล'}`,
                 input: 'password',
                 inputPlaceholder: 'ใส่รหัสผ่าน',
                 showCancelButton: true,
@@ -236,253 +237,191 @@ const SettingsTab: React.FC = () => {
         }
     };
 
-    return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
+    // ป้ายหัวข้อ (แสดงผลอย่างเดียว)
+    const SECTIONS: { id: SettingsSection; label: string; icon: React.ReactNode; locked?: boolean }[] = [
+        { id: 'pallets', label: 'ชนิดพาเลท', icon: <Package size={18} /> },
+        { id: 'locations', label: 'สาขา / คู่ค้า', icon: <MapPin size={18} /> },
+        { id: 'admin', label: 'ปรับยอด (Admin)', icon: <ShieldCheck size={18} />, locked: true },
+        { id: 'thresholds', label: 'เกณฑ์สต็อก', icon: <SlidersHorizontal size={18} />, locked: true },
+        { id: 'telegram', label: 'Telegram', icon: <Send size={18} />, locked: true },
+        { id: 'developer', label: 'เครื่องมือผู้ดูแล', icon: <Wrench size={18} />, locked: true },
+    ];
+    const SECTION_TITLE: Record<SettingsSection, [string, string]> = {
+        pallets: ['ชนิดพาเลทที่ใช้ในระบบ', 'รายชื่อชนิดพาเลทที่ระบบติดตามยอด'],
+        locations: ['สาขาและคู่ค้า', 'สาขาของบริษัท และคู่ค้าภายนอก (ลูกค้า / ผู้ให้เช่า)'],
+        thresholds: ['เกณฑ์แจ้งเตือนสต็อก', 'กำหนดยอดต่ำสุด / สูงสุด ของแต่ละสาขา เพื่อแจ้งเตือน'],
+        telegram: ['แจ้งเตือนทาง Telegram', 'ตั้งค่ากลุ่มหรือแชทที่รับการแจ้งเตือน'],
+        developer: ['เครื่องมือผู้ดูแลระบบ', 'ตรวจและกู้ข้อมูลสต็อก (ปุ่มที่เสี่ยงถูกปิดไว้)'],
+        admin: ['', ''],
+    };
+    const materialTh = (m?: string) => m === 'wood' ? 'ไม้' : m === 'plastic' ? 'พลาสติก' : m === 'metal' ? 'เหล็ก' : (m || '-');
+    const delBtn = 'w-11 h-11 md:w-9 md:h-9 rounded-xl grid place-items-center border transition-colors shrink-0';
+    const delStyle = { background: '#fff', color: 'var(--pm-bad)', borderColor: '#F6C9C4' } as React.CSSProperties;
+    const ColorDot: React.FC<{ color: string }> = ({ color }) => {
+        const isHex = !color.startsWith('bg-');
+        return <span className={`inline-block w-5 h-5 rounded-md shrink-0 ${!isHex ? color : ''}`} style={isHex ? { backgroundColor: color } : undefined} />;
+    };
 
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-slate-900 text-white rounded-xl shadow-lg shadow-slate-200">
-                        <Settings size={24} />
-                    </div>
-                    <div>
-                        <h1 className="text-2xl font-black text-slate-900">System Settings</h1>
-                        <p className="text-slate-500 font-medium">Manage Master Data</p>
-                    </div>
+    return (
+        <div className="pm-page space-y-4 animate-in fade-in duration-500">
+
+            <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' }}>
+                    <Settings size={22} />
+                </div>
+                <div>
+                    <h1 className="text-[20px] md:text-[22px] font-semibold leading-tight" style={{ color: 'var(--pm-navy)' }}>ตั้งค่าระบบ</h1>
+                    <p className="pm-sub" style={{ fontSize: 13 }}>ข้อมูลหลัก · ปรับยอด · การแจ้งเตือน</p>
                 </div>
             </div>
 
-            {/* Navigation Palls */}
-            <div className="flex gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-100 w-fit flex-wrap">
-                <button
-                    onClick={() => handleSectionChange('pallets')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'pallets'
-                        ? 'bg-slate-900 text-white shadow-md'
-                        : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                >
-                    <Package size={18} />
-                    Pallet Types
-                </button>
-                <button
-                    onClick={() => handleSectionChange('locations')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'locations'
-                        ? 'bg-slate-900 text-white shadow-md'
-                        : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                >
-                    <MapPin size={18} />
-                    Locations
-                </button>
-                <button
-                    onClick={() => handleSectionChange('admin')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'admin'
-                        ? 'bg-slate-900 text-white shadow-md'
-                        : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                >
-                    <ShieldCheck size={18} />
-                    Admin Control Panel
-                </button>
-                <button
-                    onClick={() => handleSectionChange('thresholds')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'thresholds'
-                        ? 'bg-slate-900 text-white shadow-md'
-                        : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                >
-                    <Plus size={18} />
-                    Thresholds
-                </button>
-                <button
-                    onClick={() => handleSectionChange('telegram')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'telegram'
-                        ? 'bg-blue-600 text-white shadow-md'
-                        : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                >
-                    <Send size={18} />
-                    Telegram Bot
-                </button>
-                <button
-                    onClick={() => handleSectionChange('developer')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'developer'
-                        ? 'bg-red-600 text-white shadow-md'
-                        : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                >
-                    <Wrench size={18} />
-                    Developer & Recovery
-                </button>
+            {/* หัวข้อ */}
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                {SECTIONS.map(sec => (
+                    <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => handleSectionChange(sec.id)}
+                        className={`pm-chip shrink-0 ${activeSection === sec.id ? 'pm-on' : ''}`}
+                        title={sec.locked ? 'ต้องใส่รหัสผ่านอีกครั้ง' : undefined}
+                    >
+                        {sec.icon}
+                        {sec.label}
+                        {sec.locked && activeSection !== sec.id && <Lock size={13} style={{ opacity: 0.5 }} />}
+                    </button>
+                ))}
             </div>
 
-            {/* Content Area */}
+            {/* เนื้อหา */}
             {activeSection === 'admin' ? (
-                <div className="animate-in fade-in slide-in-from-top-4">
+                <div className="animate-in fade-in">
                     <AdminStockControl userName={currentUser?.name || 'Administrator'} />
+                    <div className="mt-4"><StaffNamesEditor /></div>
                 </div>
             ) : (
-                <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-                    <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                        <div>
-                            <h2 className="text-lg font-black text-slate-800">
-                                {activeSection === 'pallets' ? 'Registered Pallet Types' :
-                                    activeSection === 'locations' ? 'Registered Locations' :
-                                        activeSection === 'thresholds' ? 'Stock Thresholds Management' :
-                                            activeSection === 'telegram' ? 'Telegram Integration' : 'Developer & Recovery Operations'}
-                            </h2>
-                            <p className="text-sm text-slate-500">
-                                {activeSection === 'pallets' ? 'Manage types of pallets tracked in the system.' :
-                                    activeSection === 'locations' ? 'Manage internal branches and external partners.' :
-                                        activeSection === 'thresholds' ? 'Set Min/Max pallet limits for each branch to trigger alerts.' :
-                                            activeSection === 'telegram' ? 'ตั้งค่าการแจ้งเตือนผ่าน Telegram Group หรือ Chat' : 'Advanced system maintenance and data recovery tools.'}
-                            </p>
+                <div className="pm-card overflow-hidden">
+                    <div className="flex items-center gap-3 flex-wrap" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                        <div className="min-w-0">
+                            <h2 className="pm-h leading-tight">{SECTION_TITLE[activeSection][0]}</h2>
+                            <p className="pm-sub" style={{ fontSize: 13 }}>{SECTION_TITLE[activeSection][1]}</p>
                         </div>
                         {['pallets', 'locations'].includes(activeSection) && (
                             <button
                                 onClick={() => setIsAddModalOpen(true)}
-                                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200"
+                                className="pm-btn pm-btn-primary ml-auto"
+                                style={{ minHeight: 44, padding: '8px 16px', fontSize: 15 }}
                             >
                                 <Plus size={18} />
-                                Add New
+                                เพิ่ม
                             </button>
                         )}
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div>
                         {activeSection === 'pallets' ? (
-                            <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
-                                    <tr>
-                                        <th className="p-4 pl-6">ID</th>
-                                        <th className="p-4">Name</th>
-                                        <th className="p-4">Material</th>
-                                        <th className="p-4">Type</th>
-                                        <th className="p-4 text-center">Color Code</th>
-                                        <th className="p-4 text-center">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-50">
-                                    {pallets.map((p) => {
-                                        const isHex = !p.color.startsWith('bg-');
-                                        return (
-                                            <tr key={p.id} className="hover:bg-slate-50/50">
-                                                <td className="p-4 pl-6 font-mono text-slate-500">{p.id}</td>
-                                                <td className="p-4 font-bold text-slate-900">{p.name}</td>
-                                                <td className="p-4 capitalize text-slate-600">{p.material}</td>
-                                                <td className="p-4">
-                                                    {p.isRental ? (
-                                                        <span className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-xs font-bold">Rental</span>
-                                                    ) : (
-                                                        <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs font-bold">Owned</span>
-                                                    )}
-                                                </td>
-                                                <td className="p-4 text-center">
-                                                    <div 
-                                                        className={`w-6 h-6 rounded-full mx-auto shadow-sm border border-slate-200 ${!isHex ? p.color : ''}`}
-                                                        {...(isHex ? { style: { backgroundColor: p.color } } : {})}
-                                                    ></div>
-                                                </td>
-                                                <td className="p-4 text-center">
-                                                    <button
-                                                        onClick={() => handleDelete('pallets', p.id, p.name)}
-                                                        aria-label="Delete"
-                                                        className="text-slate-400 hover:text-red-500 transition-colors"
-                                                    >
-                                                        <Trash2 size={18} />
-                                                    </button>
-                                                </td>
+                            <>
+                                {/* มือถือ */}
+                                <div className="md:hidden">
+                                    {pallets.map((p) => (
+                                        <div key={p.id} className="pm-line">
+                                            <ColorDot color={p.color} />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="pm-nm truncate">{p.name}</div>
+                                                <div className="pm-sub">{p.id} · {materialTh(p.material)}</div>
+                                            </div>
+                                            <span className={`pm-pill ${p.isRental ? 'pm-p-warn' : 'pm-p-blue'}`}>{p.isRental ? 'เช่า' : 'ของบริษัท'}</span>
+                                            <button onClick={() => handleDelete('pallets', p.id, p.name)} aria-label="ลบชนิดพาเลท" title="ลบ" className={delBtn} style={delStyle}>
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                                {/* จอใหญ่ */}
+                                <div className="hidden md:block overflow-x-auto">
+                                    <table className="pm-table">
+                                        <thead>
+                                            <tr>
+                                                <th style={{ paddingLeft: 16 }}>รหัส</th>
+                                                <th>ชื่อ</th>
+                                                <th>วัสดุ</th>
+                                                <th>ประเภท</th>
+                                                <th style={{ textAlign: 'center' }}>สี</th>
+                                                <th style={{ textAlign: 'center' }}>ลบ</th>
                                             </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
+                                        </thead>
+                                        <tbody>
+                                            {pallets.map((p) => (
+                                                <tr key={p.id}>
+                                                    <td className="pm-sub" style={{ paddingLeft: 16, fontSize: 13 }}>{p.id}</td>
+                                                    <td><b>{p.name}</b></td>
+                                                    <td>{materialTh(p.material)}</td>
+                                                    <td><span className={`pm-pill ${p.isRental ? 'pm-p-warn' : 'pm-p-blue'}`}>{p.isRental ? 'เช่า' : 'ของบริษัท'}</span></td>
+                                                    <td style={{ textAlign: 'center' }}><span className="inline-flex justify-center"><ColorDot color={p.color} /></span></td>
+                                                    <td style={{ textAlign: 'center' }}>
+                                                        <button onClick={() => handleDelete('pallets', p.id, p.name)} aria-label="ลบชนิดพาเลท" title="ลบ" className={`${delBtn} mx-auto`} style={delStyle}>
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </>
                         ) : activeSection === 'locations' ? (
-                            <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
-                                    <tr>
-                                        <th className="p-4 pl-6">ID</th>
-                                        <th className="p-4">Name</th>
-                                        <th className="p-4">Category</th>
-                                        <th className="p-4">Type</th>
-                                        <th className="p-4 text-center">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-50">
-                                    <tr className="bg-slate-50/50">
-                                        <td colSpan={5} className="p-2 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">Internal Branches</td>
-                                    </tr>
-                                    {branches.map((b) => (
-                                        <tr key={b.id} className="hover:bg-slate-50/50">
-                                            <td className="p-4 pl-6 font-mono text-slate-500">{b.id}</td>
-                                            <td className="p-4 font-bold text-slate-900">{b.name}</td>
-                                            <td className="p-4">
-                                                <span className="flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-bold w-fit">
-                                                    <Building2 size={12} /> Internal
-                                                </span>
-                                            </td>
-                                            <td className="p-4 uppercase text-xs font-bold text-slate-500">{b.type}</td>
-                                            <td className="p-4 text-center">
-                                                <button
-                                                    onClick={() => handleDelete('branches', b.id, b.name)}
-                                                    aria-label="Delete branch"
-                                                    className="text-slate-400 hover:text-red-500 transition-colors"
-                                                >
-                                                    <Trash2 size={18} />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
+                            <div>
+                                <div className="pm-sub" style={{ padding: '10px 16px', background: '#F8FAFE', fontSize: 13, fontWeight: 600 }}>สาขาของบริษัท ({branches.length})</div>
+                                {branches.map((b) => (
+                                    <div key={b.id} className="pm-line">
+                                        <div className="w-9 h-9 rounded-lg grid place-items-center shrink-0" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' }}><Building2 size={18} /></div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="pm-nm truncate">{b.name}</div>
+                                            <div className="pm-sub">{b.id}</div>
+                                        </div>
+                                        <span className="pm-pill pm-p-blue">{b.type === 'HUB' ? 'ศูนย์กระจาย' : b.type === 'BRANCH' ? 'สาขา' : b.type}</span>
+                                        <button onClick={() => handleDelete('branches', b.id, b.name)} aria-label="ลบสาขา" title="ลบ" className={delBtn} style={delStyle}>
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                ))}
 
-                                    <tr className="bg-slate-50/50">
-                                        <td colSpan={5} className="p-2 px-6 text-xs font-black text-slate-400 uppercase tracking-wider mt-4">External Partners</td>
-                                    </tr>
-                                    {partners.map((p) => (
-                                        <tr key={p.id} className="hover:bg-slate-50/50">
-                                            <td className="p-4 pl-6 font-mono text-slate-500">{p.id}</td>
-                                            <td className="p-4 font-bold text-slate-900">{p.name}</td>
-                                            <td className="p-4">
-                                                <span className="flex items-center gap-1.5 px-2 py-0.5 bg-orange-50 text-orange-700 rounded text-xs font-bold w-fit">
-                                                    <Truck size={12} /> External
-                                                </span>
-                                            </td>
-                                            <td className="p-4 uppercase text-xs font-bold text-slate-500">{p.type}</td>
-                                            <td className="p-4 text-center">
-                                                <button
-                                                    onClick={() => handleDelete('partners', p.id, p.name)}
-                                                    aria-label="Delete partner"
-                                                    className="text-slate-400 hover:text-red-500 transition-colors"
-                                                >
-                                                    <Trash2 size={18} />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                <div className="pm-sub" style={{ padding: '10px 16px', background: '#F8FAFE', fontSize: 13, fontWeight: 600, borderTop: '1px solid var(--pm-line)' }}>คู่ค้าภายนอก ({partners.length})</div>
+                                {partners.map((p) => (
+                                    <div key={p.id} className="pm-line">
+                                        <div className="w-9 h-9 rounded-lg grid place-items-center shrink-0" style={{ background: 'var(--pm-warn-soft)', color: 'var(--pm-warn)' }}><Truck size={18} /></div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="pm-nm truncate">{p.name}</div>
+                                            <div className="pm-sub">{p.id}</div>
+                                        </div>
+                                        <span className="pm-pill pm-p-warn">{p.type === 'customer' ? 'ลูกค้า' : p.type === 'provider' ? 'ผู้ให้บริการ' : p.type}</span>
+                                        <button onClick={() => handleDelete('partners', p.id, p.name)} aria-label="ลบคู่ค้า" title="ลบ" className={delBtn} style={delStyle}>
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
                         ) : activeSection === 'thresholds' ? (
                             <ThresholdsEditor branches={branches} pallets={pallets} />
                         ) : activeSection === 'telegram' ? (
-                            <div className="p-8 max-w-2xl">
-                                <div className="bg-blue-50 rounded-2xl p-6 border border-blue-100 flex items-start gap-4 mb-8">
-                                    <div className="p-3 bg-white rounded-xl shadow-sm">
-                                        <Send className="text-blue-600" />
-                                    </div>
+                            <div className="max-w-2xl" style={{ padding: 16 }}>
+                                <div className="pm-notice mb-5" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-navy)' }}>
+                                    <Send size={20} className="shrink-0" style={{ color: 'var(--pm-blue)', marginTop: 2 }} />
                                     <div>
-                                        <h3 className="font-black text-blue-900 mb-1">Telegram Bot: @NSPalletBot</h3>
-                                        <p className="text-sm text-blue-700 leading-relaxed">
-                                            บอทจะทำหน้าที่ส่งการแจ้งเตือนเมื่อมีการทำรายการในระบบ คุณสามารถรับ <b>Chat ID</b> ได้โดยการทักแชทไปที่บอท <b>@NSPalletBot</b> แล้วส่งข้อความอะไรก็ได้ จากนั้นใช้บอท <b>@userinfobot</b> เพื่อดูไอดีของคุณ หรือหากเป็นกลุ่มให้ใช้บอท <b>@GroupBuddy_Bot</b>
+                                        <div className="font-semibold mb-1">บอท Telegram : @NSPalletBot</div>
+                                        <p className="text-[14px] leading-relaxed">
+                                            บอทจะส่งการแจ้งเตือนเมื่อมีการทำรายการในระบบ หา <b>Chat ID</b> ได้โดยทักแชทบอท <b>@NSPalletBot</b> แล้วส่งข้อความอะไรก็ได้ จากนั้นใช้บอท <b>@userinfobot</b> ดูไอดีของคุณ ถ้าเป็นกลุ่มให้ใช้บอท <b>@GroupBuddy_Bot</b>
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="space-y-6">
+                                <div className="space-y-5">
                                     <div>
-                                        <label className="block text-sm font-bold text-slate-700 mb-2">Telegram Chat ID <span className="text-red-500">*</span></label>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">Telegram Chat ID <span style={{ color: 'var(--pm-bad)' }}>*</span></label>
                                         <div className="flex gap-2">
                                             <input
                                                 type="text"
-                                                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-3 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                                                placeholder="ระบุ Chat ID (เช่น -100123456789)"
+                                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors flex-1 min-w-0"
+                                                placeholder="เช่น -100123456789"
                                                 value={telegramChatId}
                                                 onChange={(e) => setTelegramChatId(e.target.value)}
                                             />
@@ -491,16 +430,16 @@ const SettingsTab: React.FC = () => {
                                                     updateSystemConfig({ telegramChatId: telegramChatId });
                                                     Swal.fire('บันทึกสำเร็จ', 'Chat ID ถูกอัปเดตแล้ว', 'success');
                                                 }}
-                                                className="px-6 py-3 bg-blue-600 text-white rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-200 active:scale-95 transition-all"
+                                                className="pm-btn pm-btn-primary shrink-0"
                                             >
                                                 <Save size={18} /> บันทึก
                                             </button>
                                         </div>
-                                        <p className="text-[10px] text-slate-400 mt-2 italic">* หากต้องการส่งเข้ากลุ่ม ให้ดึงบอทเข้ากลุ่มก่อนแล้วหา Chat ID ของกลุ่มนั้น</p>
+                                        <p className="pm-sub mt-1.5">ถ้าจะส่งเข้ากลุ่ม ให้ดึงบอทเข้ากลุ่มก่อน แล้วหา Chat ID ของกลุ่มนั้น</p>
                                     </div>
 
-                                    <div className="pt-6 border-t border-slate-100">
-                                        <h4 className="font-bold text-slate-800 mb-4">ทดสอบการส่งข้อความ</h4>
+                                    <div className="pt-5" style={{ borderTop: '1px solid var(--pm-line)' }}>
+                                        <div className="pm-h mb-3" style={{ fontSize: 15 }}>ทดสอบการส่งข้อความ</div>
                                         <button
                                             onClick={async () => {
                                                 if (!telegramChatId) return Swal.fire('ผิดพลาด', 'กรุณาระบุ Chat ID ก่อน', 'error');
@@ -508,65 +447,71 @@ const SettingsTab: React.FC = () => {
                                                 if (res?.ok) {
                                                     Swal.fire('สำเร็จ', 'ส่งข้อความทดสอบแล้ว กรุณาเช็คที่ Telegram', 'success');
                                                 } else {
-                                                    Swal.fire('ล้มล้ว', 'ไม่สามารถส่งได้ กรุณาเช็ค Chat ID อีกครั้ง', 'error');
+                                                    Swal.fire('ส่งไม่สำเร็จ', 'ไม่สามารถส่งได้ กรุณาเช็ค Chat ID อีกครั้ง', 'error');
                                                 }
                                             }}
-                                            className="w-full py-4 bg-slate-100 text-slate-600 rounded-xl font-black text-sm hover:bg-slate-200 transition-all flex items-center justify-center gap-2 border border-slate-200"
+                                            className="pm-btn pm-btn-ghost w-full"
                                         >
-                                            <Send size={16} /> ส่งข้อความทดสอบ (Test Notification)
+                                            <Send size={16} /> ส่งข้อความทดสอบ
                                         </button>
                                     </div>
                                 </div>
                             </div>
                         ) : (
-                            <div className="p-8 space-y-8">
-                                <div className="bg-red-50 rounded-2xl p-6 border border-red-100 flex items-start gap-4">
-                                    <div className="p-3 bg-white rounded-xl shadow-sm">
-                                        <Wrench className="text-red-600" />
-                                    </div>
+                            <div className="space-y-4" style={{ padding: 16 }}>
+                                <div className="pm-notice" style={{ background: 'var(--pm-bad-soft)', color: '#8F1D14' }}>
+                                    <Wrench size={20} className="shrink-0" style={{ color: 'var(--pm-bad)', marginTop: 2 }} />
                                     <div>
-                                        <h3 className="font-black text-red-900 mb-1">Stock Data Recovery</h3>
-                                        <p className="text-sm text-red-700 leading-relaxed">
-                                            ใช้เครื่องมือเหล่านี้เพื่อแก้ไขปัญหาข้อมูลไม่ถูกต้อง หรือสต็อกแสดงผลเป็น 0 ทั้งที่ควรมีข้อมูล
-                                        </p>
+                                        <div className="font-semibold mb-1">กู้ข้อมูลสต็อก</div>
+                                        <p className="text-[14px] leading-relaxed">ใช้ตรวจปัญหาข้อมูลไม่ถูกต้อง หรือสต็อกแสดงเป็น 0 ทั้งที่ควรมีของ</p>
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col items-start gap-4 hover:border-blue-200 transition-all">
-                                        <div className="w-10 h-10 bg-white rounded-lg shadow-sm flex items-center justify-center text-blue-600">
-                                            <Package size={20} />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div className="rounded-2xl flex flex-col gap-3" style={{ padding: 16, background: '#F8FAFE', border: '1px solid #EDF1F8' }}>
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-lg grid place-items-center bg-white" style={{ color: 'var(--pm-blue)' }}>
+                                                <Package size={20} />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="font-semibold">ล้างข้อมูลทั้งหมด</div>
+                                                <p className="pm-sub" style={{ fontSize: 13 }}>ล้างยอดสต็อก ประวัติ และคำขอทั้งหมดเป็น 0 (เริ่มระบบใหม่)</p>
+                                            </div>
                                         </div>
-                                        <div className="flex-1">
-                                            <h4 className="font-bold text-slate-800 mb-1">Deep Reset (Clear All Data)</h4>
-                                            <p className="text-xs text-slate-500 mb-4">ล้างยอดสต็อก ประวัติ และคำขอทั้งหมดเป็น 0 (เริ่มระบบใหม่)</p>
-                                            <button
-                                                onClick={handleSeedDemoData}
-                                                className="w-full py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50 transition-all"
-                                            >
-                                                Reset Entire System (Zero)
-                                            </button>
-                                        </div>
+                                        {/* ปิดใช้งาน (แผนพัฒนา P0-3 · 2 ธ.ค. 69) : ล้างประวัติทั้งหมดในคลิกเดียว ตามย้อนไม่ได้ */}
+                                        <button
+                                            disabled
+                                            title="ปิดใช้งานแล้ว — ถ้าจำเป็นจริง ให้กู้จากไฟล์สำรองโดยผู้ดูแลระบบ"
+                                            className="pm-btn pm-btn-ghost w-full"
+                                            style={{ minHeight: 44, fontSize: 14, color: 'var(--pm-muted)' }}
+                                        >
+                                            <Lock size={15} /> ปิดใช้งานแล้ว (ป้องกันประวัติหาย)
+                                        </button>
                                     </div>
 
-                                    <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col items-start gap-4 hover:border-amber-200 transition-all">
-                                        <div className="w-10 h-10 bg-white rounded-lg shadow-sm flex items-center justify-center text-amber-600">
-                                            <Building2 size={20} />
+                                    <div className="rounded-2xl flex flex-col gap-3" style={{ padding: 16, background: '#F8FAFE', border: '1px solid #EDF1F8' }}>
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-lg grid place-items-center bg-white" style={{ color: 'var(--pm-warn)' }}>
+                                                <Building2 size={20} />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="font-semibold">ล้างสต็อกรายสาขาเป็น 0</div>
+                                                <p className="pm-sub" style={{ fontSize: 13 }}>กรณีข้อมูลผิดพลาดรุนแรง</p>
+                                            </div>
                                         </div>
-                                        <div className="flex-1">
-                                            <h4 className="font-bold text-slate-800 mb-1">Reset Branch Stock to 0</h4>
-                                            <p className="text-xs text-slate-500 mb-4">ล้างสต็อกรายสาขาให้เป็น 0 (กรณีข้อมูลผิดพลาดรุนแรง)</p>
-                                            <button
-                                                onClick={() => handleRepairBranch()}
-                                                className="w-full py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all"
-                                            >
-                                                Select Branch to Reset
-                                            </button>
-                                        </div>
+                                        {/* ปิดใช้งาน (P0-3) : เขียนยอดเป็น 0 โดยไม่เกิดรายการ — ให้ใช้ใบปรับยอดที่มีเลขอ้างอิงแทน */}
+                                        <button
+                                            disabled
+                                            title="ปิดใช้งานแล้ว — ใช้ปรับยอดใน Admin Control (ต้องอ้างเลขใบตรวจนับ)"
+                                            className="pm-btn pm-btn-ghost w-full"
+                                            style={{ minHeight: 44, fontSize: 14, color: 'var(--pm-muted)' }}
+                                        >
+                                            <Lock size={15} /> ปิดใช้งานแล้ว (ใช้ใบปรับยอดแทน)
+                                        </button>
                                     </div>
                                 </div>
 
-                                {/* Stock Analyzer Tool */}
+                                {/* เครื่องมือวิเคราะห์สต็อก */}
                                 <StockAnalyzer transactions={transactions} stock={stock} />
                             </div>
                         )}
@@ -574,54 +519,55 @@ const SettingsTab: React.FC = () => {
                 </div>
             )}
 
-            {/* Add Modal */}
+            {/* หน้าต่างเพิ่มข้อมูล */}
             {isAddModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-                        <div className="bg-slate-900 px-6 py-4 flex justify-between items-center shrink-0">
-                            <h2 className="text-white font-bold text-lg flex items-center gap-2">
-                                <Plus size={20} className="text-blue-400" />
-                                Add New {activeSection === 'pallets' ? 'Pallet Type' : 'Location'}
+                <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center md:p-4" style={{ background: 'rgba(11,31,94,.45)' }}>
+                    <div className="pm-page bg-white w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] rounded-t-2xl md:rounded-2xl shadow-2xl">
+                        <div className="flex justify-between items-center shrink-0" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                            <h2 className="pm-h flex items-center gap-2">
+                                <Plus size={20} style={{ color: 'var(--pm-blue)' }} />
+                                {activeSection === 'pallets' ? 'เพิ่มชนิดพาเลท' : 'เพิ่มสาขา / คู่ค้า'}
                             </h2>
                             <button
-                                aria-label="Close modal"
+                                aria-label="ปิด"
                                 onClick={() => setIsAddModalOpen(false)}
-                                className="text-slate-400 hover:text-white transition-colors bg-white/10 p-1 rounded-full"
+                                className="w-11 h-11 rounded-xl grid place-items-center"
+                                style={{ color: 'var(--pm-muted)' }}
                             >
-                                <X size={18} />
+                                <X size={20} />
                             </button>
                         </div>
 
-                        <form onSubmit={activeSection === 'pallets' ? handleAddPallet : handleAddLocation} className="p-6 space-y-4 overflow-y-auto">
+                        <form onSubmit={activeSection === 'pallets' ? handleAddPallet : handleAddLocation} className="space-y-4 overflow-y-auto" style={{ padding: 16 }}>
                             {activeSection === 'pallets' ? (
                                 <>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">ID (Unique)</label>
-                                        <input required type="text" value={newPallet.id || ''} onChange={e => setNewPallet({ ...newPallet, id: e.target.value as any })} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold focus:ring-2 focus:ring-blue-500/20" placeholder="e.g. plastic_blue" />
+                                    <div>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">รหัส (ห้ามซ้ำ)</label>
+                                        <input required type="text" value={newPallet.id || ''} onChange={e => setNewPallet({ ...newPallet, id: e.target.value as any })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors" placeholder="เช่น plastic_blue" />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Name</label>
-                                        <input required type="text" value={newPallet.name || ''} onChange={e => setNewPallet({ ...newPallet, name: e.target.value })} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold focus:ring-2 focus:ring-blue-500/20" placeholder="Display Name" />
+                                    <div>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ชื่อที่แสดง</label>
+                                        <input required type="text" value={newPallet.name || ''} onChange={e => setNewPallet({ ...newPallet, name: e.target.value })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors" placeholder="ชื่อพาเลท" />
                                     </div>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Material</label>
-                                            <select aria-label="Select Material" value={newPallet.material} onChange={e => setNewPallet({ ...newPallet, material: e.target.value as any })} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
-                                                <option value="wood">Wood</option>
-                                                <option value="plastic">Plastic</option>
-                                                <option value="metal">Metal</option>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">วัสดุ</label>
+                                            <select aria-label="เลือกวัสดุ" value={newPallet.material} onChange={e => setNewPallet({ ...newPallet, material: e.target.value as any })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors">
+                                                <option value="wood">ไม้</option>
+                                                <option value="plastic">พลาสติก</option>
+                                                <option value="metal">เหล็ก</option>
                                             </select>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Type</label>
-                                            <select aria-label="Select Pallet Type" value={newPallet.isRental ? 'rental' : 'owned'} onChange={e => setNewPallet({ ...newPallet, isRental: e.target.value === 'rental' })} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
-                                                <option value="owned">Owned</option>
-                                                <option value="rental">Rental</option>
+                                        <div>
+                                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ประเภท</label>
+                                            <select aria-label="เลือกประเภทพาเลท" value={newPallet.isRental ? 'rental' : 'owned'} onChange={e => setNewPallet({ ...newPallet, isRental: e.target.value === 'rental' })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors">
+                                                <option value="owned">ของบริษัท</option>
+                                                <option value="rental">เช่า</option>
                                             </select>
                                         </div>
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Color Code (รหัสสี)</label>
+                                    <div>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">สี</label>
                                         <div className="grid grid-cols-8 gap-2">
                                             {[
                                                 'bg-red-600', 'bg-orange-500', 'bg-amber-400', 'bg-green-600',
@@ -631,9 +577,9 @@ const SettingsTab: React.FC = () => {
                                                     key={color}
                                                     type="button"
                                                     onClick={() => setNewPallet({ ...newPallet, color })}
-                                                    className={`w-8 h-8 rounded-full border-2 transition-all ${newPallet.color === color ? 'border-slate-900 scale-110 shadow-md' : 'border-transparent hover:scale-110'
+                                                    className={`w-9 h-9 rounded-lg border-2 transition-all ${newPallet.color === color ? 'border-[#0B1F5E] scale-110 shadow-md' : 'border-transparent'
                                                         } ${color}`}
-                                                    aria-label={`Select color ${color}`}
+                                                    aria-label={`เลือกสี ${color}`}
                                                 />
                                             ))}
                                         </div>
@@ -641,37 +587,37 @@ const SettingsTab: React.FC = () => {
                                 </>
                             ) : (
                                 <>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Location Name</label>
-                                        <input required type="text" value={newLocation.name} onChange={e => setNewLocation({ ...newLocation, name: e.target.value })} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold focus:ring-2 focus:ring-blue-500/20" placeholder="e.g. Bang Na Branch" />
+                                    <div>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ชื่อสาขา / คู่ค้า</label>
+                                        <input required type="text" value={newLocation.name} onChange={e => setNewLocation({ ...newLocation, name: e.target.value })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors" placeholder="เช่น สาขาบางนา" />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Access Type</label>
-                                        <div className="flex bg-slate-100 p-1 rounded-xl">
-                                            <button type="button" onClick={() => setNewLocation({ ...newLocation, type: 'internal', subType: 'BRANCH' })} className={`flex-1 py-1.5 rounded-lg text-sm font-bold transition-all ${newLocation.type === 'internal' ? 'bg-white shadow text-slate-900' : 'text-slate-400'}`}>Internal</button>
-                                            <button type="button" onClick={() => setNewLocation({ ...newLocation, type: 'external', subType: 'customer' })} className={`flex-1 py-1.5 rounded-lg text-sm font-bold transition-all ${newLocation.type === 'external' ? 'bg-white shadow text-slate-900' : 'text-slate-400'}`}>External</button>
+                                    <div>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">กลุ่ม</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button type="button" onClick={() => setNewLocation({ ...newLocation, type: 'internal', subType: 'BRANCH' })} className={`pm-chip ${newLocation.type === 'internal' ? 'pm-on' : ''}`}>ของบริษัท</button>
+                                            <button type="button" onClick={() => setNewLocation({ ...newLocation, type: 'external', subType: 'customer' })} className={`pm-chip ${newLocation.type === 'external' ? 'pm-on' : ''}`}>คู่ค้าภายนอก</button>
                                         </div>
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Sub-Type</label>
-                                        <select aria-label="Select Location Sub-Type" value={newLocation.subType} onChange={e => setNewLocation({ ...newLocation, subType: e.target.value })} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
+                                    <div>
+                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ประเภท</label>
+                                        <select aria-label="เลือกประเภทสถานที่" value={newLocation.subType} onChange={e => setNewLocation({ ...newLocation, subType: e.target.value })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors">
                                             {newLocation.type === 'internal' ? (
                                                 <>
-                                                    <option value="BRANCH">Branch (สาขา)</option>
-                                                    <option value="HUB">Hub (ศูนย์กระจายสินค้า)</option>
+                                                    <option value="BRANCH">สาขา</option>
+                                                    <option value="HUB">ศูนย์กระจายสินค้า</option>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <option value="customer">Customer (ลูกค้า)</option>
-                                                    <option value="provider">Provider (ผู้ให้บริการ)</option>
+                                                    <option value="customer">ลูกค้า</option>
+                                                    <option value="provider">ผู้ให้บริการ</option>
                                                 </>
                                             )}
                                         </select>
                                     </div>
                                 </>
                             )}
-                            <button type="submit" className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-colors shadow-lg shadow-slate-900/20">
-                                <Save size={18} className="inline mr-2" /> Save Record
+                            <button type="submit" className="pm-btn pm-btn-primary w-full">
+                                <Save size={18} /> บันทึก
                             </button>
                         </form>
                     </div>
@@ -687,7 +633,7 @@ const ThresholdsEditor: React.FC<{ branches: Branch[], pallets: PalletType[] }> 
 
     const displayOptions = useMemo(() => {
         return [
-            { id: 'ALL', name: '📦 ยอดรวมทั้งบริษัท (All Branches Total)' },
+            { id: 'ALL', name: 'ยอดรวมทั้งบริษัท' },
             ...branches.map(b => ({ id: b.id, name: b.name }))
         ];
     }, [branches]);
@@ -716,72 +662,70 @@ const ThresholdsEditor: React.FC<{ branches: Branch[], pallets: PalletType[] }> 
     const handleSave = async () => {
         try {
             await updateThresholds(localThresholds);
-            Swal.fire('สำเร็จ', 'บันทึกค่า Thresholds เรียบร้อยแล้ว', 'success');
+            Swal.fire('สำเร็จ', 'บันทึกเกณฑ์สต็อกเรียบร้อยแล้ว', 'success');
         } catch (e) {
             Swal.fire('ผิดพลาด', 'ไม่สามารถบันทึกข้อมูลได้', 'error');
         }
     };
 
-    if (!localThresholds) return <div className="p-8 text-center text-slate-400">Loading thresholds...</div>;
+    if (!localThresholds) return <div className="p-8 text-center pm-sub" style={{ fontSize: 14 }}>กำลังโหลดเกณฑ์...</div>;
 
     return (
-        <div className="p-6">
-            <div className="flex justify-between items-center mb-6">
-                <div>
-                    <h3 className="font-bold text-slate-800">Branch Threshold Config</h3>
-                    <p className="text-xs text-slate-500">กำหนดค่า Min/Max เพื่อแจ้งเตือนสต็อกรายสาขา</p>
-                </div>
+        <div style={{ padding: 16 }}>
+            <div className="flex items-center gap-3 flex-wrap mb-4">
+                <p className="pm-sub" style={{ fontSize: 13 }}>ใส่ยอดต่ำสุด / สูงสุดต่อชนิดพาเลท ระบบจะเตือนเมื่อยอดหลุดช่วงนี้</p>
                 <button
                     onClick={handleSave}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-all"
+                    className="pm-btn pm-btn-primary ml-auto"
+                    style={{ minHeight: 44, padding: '8px 16px', fontSize: 15 }}
                 >
-                    <Save size={18} /> บันทึกการตั้งค่าทั้งหมด
+                    <Save size={18} /> บันทึกทั้งหมด
                 </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {displayOptions.map(option => (
-                    <div key={option.id} className={`rounded-2xl border overflow-hidden ${option.id === 'ALL' ? 'bg-indigo-50/50 border-indigo-200 ring-2 ring-indigo-500/20' : 'bg-slate-50 border-slate-100'}`}>
-                        <div className={`p-4 flex items-center justify-between ${option.id === 'ALL' ? 'bg-indigo-600' : 'bg-slate-900'} text-white`}>
-                            <span className="font-bold">{option.name}</span>
-                            <span className="text-[10px] font-mono opacity-50 uppercase">{option.id === 'ALL' ? 'Global' : option.id}</span>
+                    <div key={option.id} className="rounded-2xl overflow-hidden" style={{ border: option.id === 'ALL' ? '1.5px solid var(--pm-blue)' : '1px solid #EDF1F8', background: '#fff' }}>
+                        <div className="flex items-center justify-between gap-2" style={{ padding: '10px 14px', background: option.id === 'ALL' ? 'var(--pm-blue-soft)' : '#F8FAFE', borderBottom: '1px solid var(--pm-line)' }}>
+                            <span className="font-semibold" style={{ color: 'var(--pm-navy)' }}>{option.name}</span>
+                            <span className="pm-sub">{option.id === 'ALL' ? 'รวมทุกสาขา' : option.id}</span>
                         </div>
-                        <div className="p-4 space-y-4">
+                        <div className="space-y-3" style={{ padding: 14 }}>
                             {pallets.map(pallet => {
                                 const thresh = localThresholds[option.id]?.[pallet.id] || { min: 0, max: 0 };
                                 const isHex = !pallet.color.startsWith('bg-');
                                 const dotStyle = isHex ? { backgroundColor: pallet.color } : {};
 
                                 return (
-                                    <div key={pallet.id} className="space-y-2">
+                                    <div key={pallet.id} className="space-y-1.5">
                                         <div className="flex items-center gap-2">
-                                            <div 
-                                                className={`w-2 h-2 rounded-full ${!isHex ? pallet.color : ''}`} 
-                                                {...(isHex ? { style: dotStyle } : {})} 
+                                            <div
+                                                className={`w-2.5 h-2.5 rounded-sm ${!isHex ? pallet.color : ''}`}
+                                                {...(isHex ? { style: dotStyle } : {})}
                                             />
-                                            <span className="text-xs font-bold text-slate-700">{pallet.name}</span>
+                                            <span className="text-[13px] font-medium">{pallet.name}</span>
                                         </div>
                                         <div className="grid grid-cols-2 gap-2">
                                             <div className="relative">
-                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-400 uppercase">Min</span>
+                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[12px] pm-sub">ต่ำสุด</span>
                                                 <input
                                                     type="number"
-                                                    title={`Minimum threshold for ${pallet.name}`}
-                                                    aria-label={`Minimum threshold for ${pallet.name}`}
+                                                    title={`ยอดต่ำสุด ${pallet.name}`}
+                                                    aria-label={`ยอดต่ำสุด ${pallet.name}`}
                                                     value={thresh.min}
                                                     onChange={(e) => handleUpdate(option.id, pallet.id, 'min', e.target.value)}
-                                                    className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-blue-500/20"
+                                                    className="w-full h-11 pl-14 pr-3 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] font-semibold text-right focus:border-[#0A4FE0] outline-none pm-num"
                                                 />
                                             </div>
                                             <div className="relative">
-                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-400 uppercase">Max</span>
+                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[12px] pm-sub">สูงสุด</span>
                                                 <input
                                                     type="number"
-                                                    title={`Maximum threshold for ${pallet.name}`}
-                                                    aria-label={`Maximum threshold for ${pallet.name}`}
+                                                    title={`ยอดสูงสุด ${pallet.name}`}
+                                                    aria-label={`ยอดสูงสุด ${pallet.name}`}
                                                     value={thresh.max}
                                                     onChange={(e) => handleUpdate(option.id, pallet.id, 'max', e.target.value)}
-                                                    className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-blue-500/20"
+                                                    className="w-full h-11 pl-14 pr-3 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] font-semibold text-right focus:border-[#0A4FE0] outline-none pm-num"
                                                 />
                                             </div>
                                         </div>

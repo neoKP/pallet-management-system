@@ -179,16 +179,18 @@ describe('createConfirmReceiveMutator', () => {
         expect(next.hub_nw.loscam_red).toBe(90); // ต้นทางไม่ถูกหักซ้ำ
     });
 
-    it('ปรับยอดต้นทางให้ถูกต้องเมื่อผู้รับแก้จำนวน', () => {
+    it('รับไม่ครบ : ส่วนขาดไป "รอตรวจสอบ" ไม่บวกคืนต้นทางเงียบ ๆ (เดิมต้นทางได้คืน 3 ตัว)', () => {
         const original = makeTx({ id: 1, qty: 10, status: 'PENDING' });
         const received = makeTx({ id: 1, qty: 7, status: 'PENDING' }); // รับจริงแค่ 7
         const stock = makeStock({ hub_nw: { loscam_red: 90, general: 50 } });
 
         const { stock: next, txs } = createConfirmReceiveMutator([received], [original])(stock, [original]);
 
-        expect(next.hub_nw.loscam_red).toBe(93); // คืน 10 แล้วหัก 7 → 90+10-7
+        expect(next.hub_nw.loscam_red).toBe(90); // ต้นทางไม่ได้คืน (ของที่ขาดยังไม่รู้ว่าอยู่ไหน)
         expect(next.plk.loscam_red).toBe(27);    // 20 + 7
         expect(txs[0].originalQty).toBe(10);      // เก็บหลักฐานยอดเดิม
+        const dif = txs.find(t => t.difKind === 'SHORT')!;
+        expect(dif).toMatchObject({ qty: 3, status: 'PENDING', source: 'hub_nw', dest: 'DIFF_PENDING', difStatus: 'OPEN', docNo: 'INT-20260815-001-DIF' });
     });
 
     it('ตั้งสถานะเป็น COMPLETED และบันทึกเวลารับ', () => {

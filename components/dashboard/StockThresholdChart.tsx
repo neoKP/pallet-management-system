@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Stock, BranchId, PalletId } from '../../types';
 import { BRANCHES, PALLET_TYPES } from '../../constants';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import { BarChart, TrendingDown, TrendingUp, Minus, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface StockThresholdChartProps {
@@ -36,9 +37,9 @@ const BulletBar: React.FC<{
     if (max > 0 && current > max) status = 'high';
 
     const statusConfig = {
-        normal: { icon: Minus, color: 'text-emerald-500', bg: 'bg-emerald-50', label: 'ปกติ' },
-        low: { icon: TrendingDown, color: 'text-amber-500', bg: 'bg-amber-50', label: 'ต่ำกว่า Min' },
-        high: { icon: TrendingUp, color: 'text-red-500', bg: 'bg-red-50', label: 'เกิน Max' },
+        normal: { icon: Minus, color: 'text-emerald-600', bg: 'bg-emerald-50', label: 'ปกติ' },
+        low: { icon: TrendingDown, color: 'text-amber-700', bg: 'bg-amber-50', label: 'ต่ำกว่าเกณฑ์' },
+        high: { icon: TrendingUp, color: 'text-red-600', bg: 'bg-red-50', label: 'เกินกำหนด' },
     };
 
     const StatusIcon = statusConfig[status].icon;
@@ -46,12 +47,13 @@ const BulletBar: React.FC<{
     return (
         <div className="flex items-center gap-3 py-2">
             {/* ชื่อพาเลท */}
-            <div className="w-20 flex-shrink-0">
-                <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">{label}</span>
+            <div className="w-16 md:w-24 flex-shrink-0 flex items-center gap-1.5" style={{ minWidth: 0 }}>
+                <i className="pm-dot" style={{ background: color, width: 9, height: 9, borderRadius: 3, flex: 'none' }} />
+                <span className="truncate" style={{ fontSize: 13, color: 'var(--pm-ink)' }}>{label}</span>
             </div>
 
             {/* กราฟ Bullet */}
-            <div className="flex-1 relative h-7 bg-slate-100 rounded-lg overflow-visible">
+            <div className="flex-1 relative h-7 rounded-lg overflow-visible" style={{ background: '#EEF2F8', minWidth: 0 }}>
                 {/* พื้นที่ Min-Max (Safe Zone) */}
                 {(min > 0 || max > 0) && (
                     <div
@@ -104,16 +106,16 @@ const BulletBar: React.FC<{
                     className="absolute top-1/2 z-20"
                     style={{ left: `${Math.max(currentPct, 2)}%`, transform: 'translate(-50%, -50%)' }}
                 >
-                    <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-sm ${status === 'high' ? 'bg-red-600 text-white' : status === 'low' ? 'bg-amber-500 text-white' : 'bg-white text-slate-800 border border-slate-200'}`}>
+                    <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md shadow-sm ${status === 'high' ? 'bg-red-600 text-white' : status === 'low' ? 'bg-amber-500 text-white' : 'bg-white text-slate-800 border border-slate-200'}`}>
                         {current}
                     </span>
                 </div>
             </div>
 
             {/* สถานะ */}
-            <div className={`flex-shrink-0 w-20 flex items-center gap-1 px-2 py-1 rounded-lg ${statusConfig[status].bg}`}>
+            <div className={`flex-shrink-0 w-[84px] flex items-center gap-1 px-2 py-1 rounded-lg ${statusConfig[status].bg}`}>
                 <StatusIcon size={12} className={statusConfig[status].color} />
-                <span className={`text-[9px] font-bold ${statusConfig[status].color}`}>{statusConfig[status].label}</span>
+                <span className={`text-[11px] font-semibold ${statusConfig[status].color}`}>{statusConfig[status].label}</span>
             </div>
         </div>
     );
@@ -160,40 +162,40 @@ const StockThresholdChart: React.FC<StockThresholdChartProps> = ({ stock, thresh
     if (!thresholds) return null;
 
     return (
-        <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-            <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-violet-50 text-violet-600 rounded-lg">
+        <div className="pm-card" style={{ padding: 16, overflow: 'hidden' }}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
+                    <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center', flex: 'none' }}>
                         <BarChart size={20} />
                     </div>
-                    <div>
-                        <h3 className="text-lg font-black text-slate-800">Stock Level Monitor</h3>
-                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-0.5">
-                            ระดับสต็อก Min / Max แต่ละสาขา
-                        </p>
+                    <div style={{ minWidth: 0 }}>
+                        <h3 className="pm-h">ระดับสต็อกต่ำสุด / สูงสุด</h3>
+                        <p className="pm-sub" style={{ fontSize: 13 }}>เทียบยอดแต่ละสาขากับเกณฑ์ที่ตั้งไว้</p>
                     </div>
                 </div>
                 <button
+                    type="button"
                     onClick={toggleAll}
-                    className="text-xs font-bold text-slate-500 hover:text-slate-700 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-100 transition-colors"
+                    className="pm-chip"
+                    style={{ flex: 'none' }}
                 >
                     {expandedBranches.size === branchData.length ? 'ย่อทั้งหมด' : 'ขยายทั้งหมด'}
                 </button>
             </div>
 
             {/* คำอธิบายสัญลักษณ์ */}
-            <div className="flex flex-wrap items-center gap-4 mb-5 px-3 py-2.5 bg-slate-50 rounded-xl text-[10px] font-bold">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-4 px-3 py-2.5 rounded-xl text-[12px]" style={{ background: '#F8FAFE' }}>
                 <div className="flex items-center gap-1.5">
                     <div className="w-6 h-2.5 bg-emerald-100 rounded border border-emerald-200" />
-                    <span className="text-slate-500">Safe Zone (Min-Max)</span>
+                    <span className="text-slate-500">ช่วงปกติ (ต่ำสุด–สูงสุด)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                     <div className="w-0.5 h-3 bg-amber-400" />
-                    <span className="text-amber-500">Min</span>
+                    <span className="text-amber-700">ต่ำสุด</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                     <div className="w-0.5 h-3 bg-red-400" />
-                    <span className="text-red-500">Max</span>
+                    <span className="text-red-600">สูงสุด</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                     <div className="w-6 h-2.5 rounded bg-slate-400" />
@@ -217,17 +219,18 @@ const StockThresholdChart: React.FC<StockThresholdChartProps> = ({ stock, thresh
                     });
 
                     return (
-                        <div key={branch.id} className={`rounded-2xl border overflow-hidden transition-all ${alertCount > 0 ? 'border-red-200 bg-red-50/30' : 'border-slate-100 bg-slate-50/50'}`}>
+                        <div key={branch.id} className="rounded-2xl border overflow-hidden transition-all" style={alertCount > 0 ? { borderColor: '#F6C9C4', background: '#FFF8F7' } : { borderColor: '#EEF2F8', background: '#F8FAFE' }}>
                             {/* Header */}
                             <button
+                                type="button"
                                 onClick={() => toggleBranch(branch.id)}
-                                className="w-full flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors"
+                                className="w-full flex items-center justify-between gap-2 px-4 py-3 transition-colors"
                             >
                                 <div className="flex items-center gap-3">
-                                    <span className="font-black text-slate-800">{branch.name}</span>
+                                    <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--pm-ink)', textAlign: 'left' }}>{branch.name}</span>
                                     {alertCount > 0 && (
-                                        <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded-full text-[10px] font-black">
-                                            ⚠ {alertCount} รายการ
+                                        <span className="pm-pill pm-p-bad" style={{ fontSize: 12, padding: '1px 8px', flex: 'none' }}>
+                                            {alertCount} รายการ
                                         </span>
                                     )}
                                 </div>
@@ -243,9 +246,11 @@ const StockThresholdChart: React.FC<StockThresholdChartProps> = ({ stock, thresh
                                                 return (
                                                     <span
                                                         key={p.id}
-                                                        className={`text-[9px] font-black px-1.5 py-0.5 rounded ${isAlert ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-500'}`}
+                                                        className="pm-pill"
+                                                        style={{ fontSize: 12, padding: '1px 7px', background: isAlert ? '#FDECEA' : '#fff', color: isAlert ? 'var(--pm-bad)' : 'var(--pm-ink)' }}
                                                     >
-                                                        {p.id.replace('loscam_', '').replace('plastic_circular', 'PLA').toUpperCase()}: {qty}
+                                                        <i className="pm-dot" style={{ background: PALLET_DOT[p.id], width: 8, height: 8, borderRadius: 2 }} />
+                                                        {PALLET_SHORT[p.id] || p.name} {qty}
                                                     </span>
                                                 );
                                             })}
@@ -262,7 +267,7 @@ const StockThresholdChart: React.FC<StockThresholdChartProps> = ({ stock, thresh
                                         {activePallets.map(p => {
                                             const qty = (branchStock as any)[p.id] || 0;
                                             const t = branchThresh[p.id] || { min: 0, max: 0 };
-                                            const colors = PALLET_COLORS[p.id] || PALLET_COLORS.general;
+                                            const barColor = PALLET_DOT[p.id] || PALLET_COLORS[p.id]?.bar || PALLET_COLORS.general.bar;
 
                                             if (qty === 0 && t.min === 0 && t.max === 0) return null;
 
@@ -272,8 +277,8 @@ const StockThresholdChart: React.FC<StockThresholdChartProps> = ({ stock, thresh
                                                     current={qty}
                                                     min={t.min}
                                                     max={t.max}
-                                                    color={colors.bar}
-                                                    label={p.id.replace('loscam_', '').replace('plastic_circular', 'Plastic').toUpperCase()}
+                                                    color={barColor}
+                                                    label={PALLET_SHORT[p.id] || p.name}
                                                 />
                                             );
                                         })}

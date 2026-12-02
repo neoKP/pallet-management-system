@@ -27,10 +27,10 @@
 
 body {
   font-family: 'Kanit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #020617;
-  /* Changing to deep slate/black for premium look */
+  /* ธีมเดียวทั้งระบบตามโลโก้ (D9) : พื้นสว่าง ตัวหนังสือน้ำเงินเข้ม */
+  background-color: #F3F6FB;
   min-height: 100vh;
-  color: var(--slate-100);
+  color: #16213E;
   line-height: 1.6;
 }
 

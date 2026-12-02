@@ -464,6 +464,10 @@ const StockAnalyzer: React.FC<StockAnalyzerProps> = ({ transactions, stock }) =>
                   </span>
                 </div>
                 <button
+                  // ปิดใช้งาน (P0-3) : เขียนยอดทับโดยไม่เกิดรายการ — แก้ยอดต้องผ่านใบปรับยอดที่อ้างเลขใบตรวจนับ
+                  disabled
+                  title="ปิดใช้งานแล้ว — ใช้ปรับยอดใน Admin Control (ต้องอ้างเลขใบตรวจนับ)"
+                  style={{ opacity: 0.45, cursor: 'not-allowed' }}
                   onClick={async () => {
                     const discrepancies = summaryAll.filter(r => r.discrepancy !== 0);
                     const list = discrepancies.map(r => `${r.palletName}: สต็อก ${r.currentStock} → ${r.calculated} (ส่วนต่าง ${r.discrepancy > 0 ? '+' : ''}${r.discrepancy})`).join('\n');

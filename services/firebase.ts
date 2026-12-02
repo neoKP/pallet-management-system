@@ -329,6 +329,18 @@ export const subscribeToPalletRequests = (callback: (requests: any[]) => void) =
     }
 };
 
+/** ฟังค่าที่ path เดียว (อ่านอย่างเดียว) — ใช้กับผลตรวจยอดทุกคืน /audit/ledgerCheck/latest */
+export const subscribeToPath = (path: string, callback: (val: any) => void) => {
+    try {
+        const db = getDb();
+        const { ref, onValue } = getUtils();
+        return onValue(ref(db, path), (snapshot) => callback(snapshot.val()));
+    } catch (error) {
+        console.error('Error subscribing to ' + path, error);
+        return () => { };
+    }
+};
+
 export const subscribeToConfig = (callback: (config: any) => void) => {
     try {
         const db = getDb();

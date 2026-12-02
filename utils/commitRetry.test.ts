@@ -37,8 +37,10 @@ describe('การลองใหม่อัตโนมัติเมื่�
     it('ลองใหม่สูงสุด 3 ครั้ง (รวมครั้งแรกเป็น 4)', async () => {
         const fn = vi.fn().mockRejectedValue(new Error('ชนกันตลอด'));
 
-        const p = withCommitRetry(fn);
-        await expect(runAllRetries(p)).rejects.toThrow('ชนกันตลอด');
+        // ผูกตัวรับ error ก่อนเดินเวลา (ไม่งั้น vitest ฟ้อง Unhandled Rejection)
+        const assertion = expect(withCommitRetry(fn)).rejects.toThrow('ชนกันตลอด');
+        await vi.runAllTimersAsync();
+        await assertion;
         expect(fn).toHaveBeenCalledTimes(COMMIT_MAX_RETRIES + 1);
     });
 
@@ -63,8 +65,9 @@ describe('การลองใหม่อัตโนมัติเมื่�
 
     it('ส่งข้อความ error ของครั้งสุดท้ายออกไป ไม่ใช่ข้อความกลาง ๆ', async () => {
         const fn = vi.fn().mockRejectedValue(new Error('เครือข่ายขัดข้อง'));
-        const p = withCommitRetry(fn);
-        await expect(runAllRetries(p)).rejects.toThrow('เครือข่ายขัดข้อง');
+        const assertion = expect(withCommitRetry(fn)).rejects.toThrow('เครือข่ายขัดข้อง');
+        await vi.runAllTimersAsync();
+        await assertion;
     });
 });
 

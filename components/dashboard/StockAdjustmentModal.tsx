@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Check, ArrowUp, ArrowDown, Info } from 'lucide-react';
 import { PalletId, BranchId } from '../../types';
 import { PALLET_TYPES, BRANCHES } from '../../constants';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import Swal from 'sweetalert2';
 import { ADJUST_REF_MAX_LENGTH, ADJUST_REF_MIN_LENGTH } from '../../utils/auditControls';
 
@@ -115,87 +116,81 @@ const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-                {/* Header */}
-                <div className="bg-slate-900 px-6 py-4 flex justify-between items-center shrink-0">
-                    <h2 className="text-white font-bold text-lg flex items-center gap-2">
-                        <Info size={20} className="text-blue-400" />
-                        Stock Adjustment
+        <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center md:p-4 transition-opacity" style={{ background: 'rgba(11,31,94,.45)' }}>
+            <div className="pm-page bg-white w-full max-w-md overflow-hidden flex flex-col max-h-[92vh] rounded-t-2xl md:rounded-2xl shadow-2xl">
+                {/* หัว */}
+                <div className="flex justify-between items-center shrink-0" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                    <h2 className="pm-h flex items-center gap-2">
+                        <Info size={20} style={{ color: 'var(--pm-blue)' }} />
+                        ปรับยอดสต็อก
                     </h2>
                     <button
                         onClick={onClose}
-                        aria-label="Close modal"
-                        className="text-slate-400 hover:text-white transition-colors bg-white/10 p-1 rounded-full"
+                        aria-label="ปิด"
+                        className="w-11 h-11 rounded-xl grid place-items-center"
+                        style={{ color: 'var(--pm-muted)' }}
                     >
-                        <X size={18} />
+                        <X size={20} />
                     </button>
                 </div>
 
-                {/* Body */}
-                <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4">
+                {/* เนื้อหา */}
+                <form onSubmit={handleSubmit} className="overflow-y-auto space-y-4" style={{ padding: 16 }}>
 
-                    {/* Adjustment Type Toggle */}
-                    <div className="grid grid-cols-3 gap-2 bg-slate-100 p-1 rounded-xl">
+                    {/* วิธีปรับ */}
+                    <div className="grid grid-cols-3 gap-2">
                         <button
                             type="button"
                             onClick={() => setAdjType('IN')}
-                            className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-[10px] font-black transition-all ${adjType === 'IN'
-                                ? 'bg-emerald-500 text-white shadow-md'
-                                : 'text-slate-500 hover:bg-slate-200'
-                                }`}
+                            className={`pm-chip ${adjType === 'IN' ? 'pm-on' : ''}`}
+                            style={adjType === 'IN' ? { borderColor: 'var(--pm-ok)', background: 'var(--pm-ok-soft)', color: 'var(--pm-ok)' } : undefined}
                         >
-                            <ArrowUp size={14} />
-                            ADD (+)
+                            <ArrowUp size={16} />
+                            เพิ่ม
                         </button>
                         <button
                             type="button"
                             onClick={() => setAdjType('OUT')}
-                            className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-[10px] font-black transition-all ${adjType === 'OUT'
-                                ? 'bg-red-500 text-white shadow-md'
-                                : 'text-slate-500 hover:bg-slate-200'
-                                }`}
+                            className={`pm-chip ${adjType === 'OUT' ? 'pm-on' : ''}`}
+                            style={adjType === 'OUT' ? { borderColor: 'var(--pm-bad)', background: 'var(--pm-bad-soft)', color: 'var(--pm-bad)' } : undefined}
                         >
-                            <ArrowDown size={14} />
-                            REDUCE (-)
+                            <ArrowDown size={16} />
+                            ลด
                         </button>
                         <button
                             type="button"
                             onClick={() => setAdjType('ABSOLUTE')}
-                            className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-[10px] font-black transition-all ${adjType === 'ABSOLUTE'
-                                ? 'bg-blue-600 text-white shadow-md'
-                                : 'text-slate-500 hover:bg-slate-200'
-                                }`}
+                            className={`pm-chip ${adjType === 'ABSOLUTE' ? 'pm-on' : ''}`}
                         >
-                            <Check size={14} />
-                            SET TOTAL
+                            <Check size={16} />
+                            ตั้งยอดใหม่
                         </button>
                     </div>
 
-                    {/* Balance Preview Card */}
-                    <div className="bg-slate-900 rounded-2xl p-4 flex justify-between items-center overflow-hidden relative">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full -mr-16 -mt-16 blur-2xl" />
+                    {/* ยอดก่อน / หลัง */}
+                    <div className="rounded-2xl flex justify-between items-center" style={{ padding: 14, background: 'var(--pm-blue-soft)' }}>
                         <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Current Balance</p>
-                            <h3 className="text-2xl font-black text-white">{currentBalance.toLocaleString()}</h3>
+                            <p className="pm-sub" style={{ fontSize: 13 }}>ยอดตอนนี้</p>
+                            <div className="pm-num text-[24px] font-bold" style={{ color: 'var(--pm-navy)' }}>{currentBalance.toLocaleString()}</div>
                         </div>
+                        <div className="text-[20px]" style={{ color: 'var(--pm-muted)' }}>→</div>
                         <div className="text-right">
-                            <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest">Expected Result</p>
-                            <h3 className={`text-2xl font-black ${adjType === 'ABSOLUTE' ? 'text-blue-400' : (expectedTotal > currentBalance ? 'text-emerald-400' : 'text-red-400')}`}>
+                            <p className="pm-sub" style={{ fontSize: 13 }}>ยอดหลังปรับ</p>
+                            <div className="pm-num text-[24px] font-bold" style={{ color: adjType === 'ABSOLUTE' ? 'var(--pm-blue)' : (expectedTotal > currentBalance ? 'var(--pm-ok)' : 'var(--pm-bad)') }}>
                                 {expectedTotal.toLocaleString()}
-                            </h3>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Branch Selection */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Target Branch</label>
+                    {/* สาขา */}
+                    <div>
+                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">สาขา</label>
                         <select
-                            aria-label="Select Branch"
+                            aria-label="เลือกสาขา"
                             value={selectedBranch}
                             onChange={(e) => setSelectedBranch(e.target.value)}
                             disabled={currentBranch !== 'ALL'} // Lock if user is not viewing ALL (implies they are branch user)
-                            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-75 disabled:cursor-not-allowed"
+                            className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors disabled:opacity-75 disabled:cursor-not-allowed disabled:bg-[#F3F6FB]"
                         >
                             {BRANCHES.map(b => (
                                 <option key={b.id} value={b.id}>{b.name}</option>
@@ -203,67 +198,53 @@ const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                         </select>
                     </div>
 
-                    {/* Pallet Selection */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pallet Type</label>
+                    {/* ชนิดพาเลท */}
+                    <div>
+                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ชนิดพาเลท</label>
                         <div className="grid grid-cols-2 gap-2">
-                            {PALLET_TYPES.map(pallet => {
-                                const palletDotStyle = { backgroundColor: pallet.color };
-                                return (
-                                    <button
-                                        key={pallet.id}
-                                        type="button"
-                                        onClick={() => setSelectedPallet(pallet.id)}
-                                        className={`px-3 py-2 rounded-xl text-left border transition-all relative overflow-hidden group ${selectedPallet === pallet.id
-                                            ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500/50 z-10'
-                                            : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50'
-                                            }`}
-                                    >
-                                        <div className="flex items-center gap-2 mb-1">
-                                            {/* eslint-disable-next-line */}
-                                            <div className="w-2.5 h-2.5 rounded-full shadow-sm shrink-0" {...{ style: palletDotStyle }} />
-                                            <span className={`text-xs font-bold leading-tight ${selectedPallet === pallet.id ? 'text-slate-900' : 'text-slate-600'}`}>
-                                                {pallet.name}
-                                            </span>
-                                        </div>
-                                        {selectedPallet === pallet.id && (
-                                            <div className="absolute top-1 right-1">
-                                                <Check size={12} className="text-blue-600" />
-                                            </div>
-                                        )}
-                                    </button>
-                                );
-                            })}
+                            {PALLET_TYPES.map(pallet => (
+                                <button
+                                    key={pallet.id}
+                                    type="button"
+                                    onClick={() => setSelectedPallet(pallet.id)}
+                                    className={`pm-chip ${selectedPallet === pallet.id ? 'pm-on' : ''}`}
+                                    style={{ justifyContent: 'flex-start' }}
+                                >
+                                    <i className="pm-dot" style={{ background: PALLET_DOT[pallet.id as PalletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                                    <span className="truncate">{PALLET_SHORT[pallet.id as PalletId] || pallet.name}</span>
+                                    {selectedPallet === pallet.id && <Check size={14} style={{ marginLeft: 'auto' }} />}
+                                </button>
+                            ))}
                         </div>
                     </div>
 
-                    {/* Quantity & Note */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1.5 col-span-1">
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Quantity</label>
+                    {/* จำนวน / เหตุผล / อ้างอิง */}
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="col-span-1">
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">จำนวน</label>
                             <input
                                 type="number"
                                 value={qty}
                                 onChange={(e) => setQty(e.target.value)}
                                 placeholder="0"
-                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors pm-num font-semibold"
                             />
                         </div>
-                        <div className="space-y-1.5 col-span-2">
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                Reason / Note <span className="text-red-500">*</span>
+                        <div className="col-span-2">
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">
+                                เหตุผล <span style={{ color: 'var(--pm-bad)' }}>*</span>
                             </label>
                             <textarea
                                 value={note}
                                 onChange={(e) => setNote(e.target.value)}
-                                placeholder="Why is this adjustment needed?"
+                                placeholder="ทำไมต้องปรับยอดนี้"
                                 rows={2}
-                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none"
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors resize-none"
                             />
                         </div>
-                        <div className="space-y-1.5 col-span-2">
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                เลขที่อ้างอิง (CAR/PAR หรือใบตรวจนับ) <span className="text-red-500">*</span>
+                        <div className="col-span-2">
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">
+                                เลขที่อ้างอิง (CAR/PAR หรือใบตรวจนับ) <span style={{ color: 'var(--pm-bad)' }}>*</span>
                             </label>
                             <input
                                 type="text"
@@ -271,25 +252,25 @@ const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                                 onChange={(e) => setReferenceDocNo(e.target.value)}
                                 maxLength={ADJUST_REF_MAX_LENGTH}
                                 placeholder="เช่น CAR-26-001"
-                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors"
                             />
                         </div>
                     </div>
 
-                    {/* Actions */}
-                    <div className="pt-2 flex gap-3">
+                    {/* ปุ่ม */}
+                    <div className="pt-1 flex gap-3">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 py-3 text-sm font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                            className="pm-btn pm-btn-ghost flex-1"
                         >
-                            Cancel
+                            ยกเลิก
                         </button>
                         <button
                             type="submit"
-                            className="flex-1 py-3 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-lg shadow-slate-900/20 transition-all active:scale-[0.98]"
+                            className="pm-btn pm-btn-primary flex-1"
                         >
-                            Confirm Adjustment
+                            ยืนยันปรับยอด
                         </button>
                     </div>
 

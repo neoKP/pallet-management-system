@@ -8,7 +8,7 @@
 
   <!-- PWA Meta Tags -->
   <meta name="description" content="ระบบจัดการพาเลท Neo Siam Logistics" />
-  <meta name="theme-color" content="#1e40af" />
+  <meta name="theme-color" content="#0B1F5E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="NS Pallet" />
@@ -16,6 +16,28 @@
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // ธีมเดียวทั้งระบบ ตามโลโก้บริษัท (แผนพัฒนา D9 · 2 ธ.ค. 69)
+    // สีฟ้า / คราม / น้ำเงินอมม่วงเดิม (blue · indigo · cyan · sky · violet) ถูกแทนด้วยน้ำเงินจากโลโก้ชุดเดียวกัน
+    // ทุกหน้าจึงเป็นโทนเดียวโดยไม่ต้องแก้ทีละไฟล์ · ทอง = สีเน้นจากตัว O ของโลโก้
+    (function () {
+      var brand = { 50: '#EAF1FF', 100: '#D5E3FF', 200: '#ADC8FF', 300: '#7FA8FF', 400: '#4C86FF', 500: '#1E6BFF', 600: '#0A4FE0', 700: '#0841B8', 800: '#0B338F', 900: '#0B1F5E', 950: '#061545' };
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              blue: brand, indigo: brand, cyan: brand, sky: brand, violet: brand,
+              // ดำ / เทาเข้มสุดเดิม (ปุ่มดำ แถบดำ หัวข้อ) = น้ำเงินเข้มของโลโก้ · เทาระดับอื่นคงเดิม
+              slate: { 800: '#16285E', 900: '#0B1F5E', 950: '#061545' },
+              navy: { 700: '#1B4FC4', 800: '#123A9C', 900: '#0B1F5E', 950: '#061545' },
+              gold: { 50: '#FFF6DB', 100: '#FDEBB0', 300: '#F8D660', 400: '#F5C518', 500: '#E0A100', 600: '#B98500', 700: '#8A6200' },
+            },
+            fontFamily: { sans: ['Kanit', 'Inter', 'sans-serif'] },
+          },
+        },
+      };
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Kanit:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,700&family=Oswald:wght@500;700&display=swap"
@@ -28,13 +50,10 @@
 
     body {
       font-family: 'Kanit', 'Inter', sans-serif;
-      background-color: #f8fafc;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
-        radial-gradient(at 100% 100%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
-        url('https://www.transparenttextures.com/patterns/cubes.png');
+      /* พื้นหลังสีเดียวกับแบบหน้าจอ (ไม่ใช้ลายจากเว็บภายนอก) */
+      background-color: #F3F6FB;
       min-height: 100vh;
-      color: #1e293b;
+      color: #16213E;
     }
 
     .glass {
@@ -109,6 +128,7 @@
     }
     </script>
   <link rel="stylesheet" href="/index.css">
+  <link rel="stylesheet" href="/pm.css">
 </head>
 
 <body>
@@ -139,8 +159,11 @@
     // ทดสอบในเครื่องกับ Firebase Emulator: รัน vite ด้วย VITE_FIREBASE_EMULATOR=true
     // (เว็บจริงไม่มีค่านี้ Vite จะทิ้งข้อความ %...% ไว้ตามเดิม จึงไม่เข้าเงื่อนไข)
     if ("%VITE_FIREBASE_EMULATOR%" === "true") {
-      connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-      connectDatabaseEmulator(database, "127.0.0.1", 9000);
+      // พอร์ตเปลี่ยนได้ด้วย VITE_EMU_AUTH_PORT / VITE_EMU_DB_PORT (เครื่องนี้มีโปรเจ็คอื่นใช้ 9000 อยู่) — ไม่ตั้ง = 9099 / 9000
+      const authPort = Number("%VITE_EMU_AUTH_PORT%") || 9099;
+      const dbPort = Number("%VITE_EMU_DB_PORT%") || 9000;
+      connectAuthEmulator(auth, "http://127.0.0.1:" + authPort, { disableWarnings: true });
+      connectDatabaseEmulator(database, "127.0.0.1", dbPort);
       console.warn("[firebase] ใช้ตัวจำลองในเครื่อง (emulator)");
     }
 

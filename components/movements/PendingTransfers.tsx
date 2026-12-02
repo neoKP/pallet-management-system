@@ -139,7 +139,7 @@ const PendingTransfers: React.FC<PendingTransfersProps> = ({
                                         w-full py-4 rounded-2xl font-black text-sm transition-all duration-300 flex items-center justify-center gap-3 relative overflow-hidden
                                         ${isProcessing
                                             ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                            : 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-[0_10px_30px_rgba(249,115,22,0.3)] hover:shadow-orange-500/50'
+                                            : 'bg-gradient-to-b from-blue-500 to-blue-600 text-white shadow-[0_10px_24px_-8px_rgba(10,79,224,0.55)]'
                                         }
                                     `}
                                 >
@@ -148,7 +148,7 @@ const PendingTransfers: React.FC<PendingTransfersProps> = ({
                                     ) : (
                                         <>
                                             <CheckCircle size={20} className="drop-shadow-lg" />
-                                            <span>VERIFY & ACCEPT</span>
+                                            <span>ตรวจนับและรับเข้า</span>
                                         </>
                                     )}
                                 </motion.button>

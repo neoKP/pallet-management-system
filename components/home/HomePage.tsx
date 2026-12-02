@@ -1,346 +1,350 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-    LayoutDashboard,
-    PackagePlus,
-    ClipboardList,
-    Wrench,
-    BarChart3,
-    Settings,
-    Shield,
-    RefreshCw,
-    LogOut,
-    Truck,
-    Clock,
-    CheckCircle2,
-    Lock,
-    LayoutGrid,
-    Activity,
-    History,
-    User as UserIcon,
-    Calendar
+    LayoutDashboard, Wrench, Settings, LogOut, ArrowDownToLine, Send, CircleAlert, PackagePlus,
+    ChevronRight, ChevronDown, Boxes, List, FileBarChart2, Warehouse, History, ScanLine, Camera,
 } from 'lucide-react';
-import { User, BranchId, Stock, Transaction, PalletId } from '../../types';
-import { PALLET_TYPES, BRANCHES } from '../../constants';
+// @ts-ignore
+import Swal from 'sweetalert2';
+import { User, BranchId, Stock, Transaction } from '../../types';
+import { BRANCHES } from '../../constants';
+import { bangkokDate } from '../../utils/ledger';
+import { PALLET_DOT, PALLET_SHORT, PALLET_ORDER, placeName, placeShort } from '../../utils/palletUi';
+import type { MovementJob } from '../movements/MovementTab';
+import * as firebaseService from '../../services/firebase';
+import { ShieldCheck, Clock, Hand, ListChecks, Inbox, TriangleAlert } from 'lucide-react';
+
+type Tab = 'dashboard' | 'inventory' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'home' | 'report';
 
 interface HomePageProps {
     currentUser: User | null;
     selectedBranch: BranchId | 'ALL';
     stock: Stock;
     transactions: Transaction[];
-    onNavigate: (tab: 'dashboard' | 'inventory' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'home') => void;
+    onNavigate: (tab: Tab) => void;
     onLogout: () => void;
     openLogin: () => void;
+    canViewAll?: boolean;
+    setSelectedBranch?: (b: BranchId | 'ALL') => void;
+    onScan?: () => void;
+    onJob?: (job: MovementJob) => void;
 }
 
-const headerNavItems = [
-    { id: 'home', label: 'HOME HUB', icon: LayoutGrid },
-    { id: 'dashboard', label: 'DASHBOARD', icon: Activity },
-];
+const DAY = 24 * 3600 * 1000;
+const fmt = (n: number) => n.toLocaleString('en-US');
 
-const navItems = [
-    { id: 'inventory', label: 'Inventory', icon: LayoutDashboard },
-    { id: 'dashboard', label: 'Dashboard', icon: Activity },
-    { id: 'record', label: 'Movement', icon: PackagePlus },
-    { id: 'history', label: 'Inventory Log', icon: ClipboardList, showBadge: true },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'maintenance', label: 'Maintenance', icon: Wrench, maintenanceOnly: true },
-    { id: 'settings', label: 'Settings', icon: Settings, adminOnly: true },
-];
+/**
+ * หน้าแรก (แบบ M1 มือถือ · W1 จอใหญ่) — ธีมเดียวทั้งระบบตามโลโก้ (D9)
+ *   ช่องสแกน · การ์ดงานพร้อมตัวเลข (กดแล้วไปทำงานนั้นทันที) · ยอดในสาขา · เมนู · เอกสารล่าสุด
+ *   ตัวเลขทั้งหมดคำนวณจากข้อมูลจริงที่หน้าแม่ส่งมา
+ */
+const HomePage: React.FC<HomePageProps> = ({ currentUser, selectedBranch, stock, transactions, onNavigate, onLogout, canViewAll, setSelectedBranch, onScan, onJob }) => {
+    const isAll = selectedBranch === 'ALL';
+    const isAdmin = currentUser?.role === 'ADMIN';
+    const canMaintenance = isAdmin || currentUser?.branchId === 'hub_nw' || currentUser?.branchId === 'maintenance_stock';
+    const inScope = (id: string) => (isAll ? BRANCHES.some(b => b.id === id) : id === selectedBranch);
 
-const HomePage: React.FC<HomePageProps> = ({
-    currentUser,
-    selectedBranch,
-    stock,
-    transactions,
-    onNavigate,
-    onLogout,
-    openLogin,
-}) => {
-    // Real-time clock state
-    const [currentTime, setCurrentTime] = useState(new Date());
+    const stockByType = useMemo(() => {
+        const out: Record<string, number> = {};
+        Object.entries(stock || {}).forEach(([b, row]) => {
+            if (!inScope(b)) return;
+            Object.entries(row || {}).forEach(([p, q]) => { out[p] = (out[p] || 0) + (Number(q) || 0); });
+        });
+        return out;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [stock, selectedBranch]);
 
+    const tasks = useMemo(() => {
+        const now = Date.now();
+        const today = bangkokDate();
+        const key = (t: Transaction) => `${t.docNo}|${t.date}|${t.source}|${t.dest}`;
+        const incoming = new Set<string>(), outgoing = new Set<string>(), late = new Set<string>(), recvToday = new Set<string>();
+        let openDiff = 0;
+        transactions.forEach(t => {
+            if (!t) return;
+            if (t.difKind && t.difStatus === 'OPEN' && (inScope(t.difFrom || '') || inScope(t.difTo || ''))) openDiff++;
+            if (t.difKind) return;
+            if (t.status === 'COMPLETED' && t.receivedAt && inScope(t.dest) && bangkokDate(Date.parse(t.receivedAt)) === today) recvToday.add(key(t));
+            if (t.status !== 'PENDING') return;
+            if (inScope(t.dest)) incoming.add(key(t));
+            if (inScope(t.source)) {
+                outgoing.add(key(t));
+                if (now - Date.parse(t.createdAt || t.date) > DAY) late.add(key(t));
+            }
+        });
+        return { incoming: incoming.size, outgoing: outgoing.size, late: late.size, recvToday: recvToday.size, openDiff };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [transactions, selectedBranch]);
+
+    const recent = useMemo(() => {
+        const seen = new Map<string, Transaction[]>();
+        [...transactions].filter(t => t && t.status !== 'CANCELLED' && (t.type === 'IN' || t.type === 'OUT') && !t.difKind
+            && (inScope(t.source) || inScope(t.dest)))
+            .sort((a, b) => b.id - a.id)
+            .forEach(t => {
+                const k = `${t.docNo}|${t.date}|${t.source}|${t.dest}`;
+                if (!seen.has(k)) { if (seen.size >= 5) return; seen.set(k, []); }
+                seen.get(k)!.push(t);
+            });
+        return [...seen.values()];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [transactions, selectedBranch]);
+
+    // ผลตรวจยอดกับประวัติทุกคืน (api/cron/ledger-check) — ยังไม่เคยรัน = แสดงว่ายังไม่มีผล ไม่เดาตัวเลข
+    const [ledger, setLedger] = useState<any>(null);
     useEffect(() => {
-        const timer = setInterval(() => {
-            setCurrentTime(new Date());
-        }, 1000);
-        return () => clearInterval(timer);
+        const off = firebaseService.subscribeToPath('audit/ledgerCheck/latest', setLedger);
+        return () => { try { (off as any)?.(); } catch { /* */ } };
     }, []);
+    const ledgerBad = (ledger?.diffs || []).filter((d: any) => isAll || d.branchId === selectedBranch).length;
+    const ledgerCells = isAll ? (ledger?.cells || 0) : PALLET_ORDER.length;
 
-    // Format date
-    const formatDate = (date: Date): string => {
-        return date.toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-        });
+    const today = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const scopeName = isAll ? 'ทุกสาขา' : placeName(selectedBranch);
+
+    const job = (j: MovementJob) => {
+        if (isAll && j !== 'hub') {
+            Swal.fire({ icon: 'info', title: 'เลือกสาขาก่อน', text: 'กดชิปสาขาด้านบน แล้วเลือกสาขาที่จะทำรายการ', confirmButtonColor: '#0A4FE0' });
+            return;
+        }
+        onJob?.(j);
     };
 
-    // Format time
-    const formatTime = (date: Date): string => {
-        return date.toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: true
-        });
-    };
-
-    const totalJobs = transactions.length;
-    const activeMovement = transactions.filter(t => t.status === 'PENDING').length;
-    const completedJobs = transactions.filter(t => t.status === 'COMPLETED').length;
-    const successRate = totalJobs > 0 ? Math.round((completedJobs / totalJobs) * 100) : 100;
-
-    const canAccessMaintenance = currentUser && (
-        currentUser.role === 'ADMIN' ||
-        currentUser.branchId === 'hub_nw'
-    );
-
-    const visibleNavItems = navItems.filter(item => {
-        if (!currentUser) return !item.adminOnly && !item.maintenanceOnly;
-        if (item.adminOnly && currentUser.role !== 'ADMIN') return false;
-        if (item.maintenanceOnly && !canAccessMaintenance) return false;
-        return true;
-    });
+    const shortcuts: { tab: Tab; label: string; icon: React.ElementType; show?: boolean }[] = [
+        { tab: 'inventory', label: 'ยอดคงเหลือ', icon: Boxes },
+        { tab: 'history', label: 'เอกสาร / ประวัติ', icon: List },
+        { tab: 'dashboard', label: 'แดชบอร์ด', icon: LayoutDashboard },
+        { tab: 'report', label: 'รายงานพาเลท', icon: FileBarChart2 },
+        { tab: 'maintenance', label: 'ซ่อมบำรุง', icon: Wrench, show: canMaintenance },
+        { tab: 'settings', label: 'ตั้งค่าระบบ', icon: Settings, show: isAdmin },
+    ];
 
     return (
-        <div className="min-h-screen bg-black flex flex-col relative overflow-hidden font-sans selection:bg-cyan-500/30">
-            {/* Background Image with High Contrast Overlay */}
-            <div className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-60 bg-[url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=2070')]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/30" />
-
-            {/* Top Navigation Bar */}
-            <header className="relative z-50">
-                <div className="bg-slate-900/70 backdrop-blur-2xl border-b border-white/10 shadow-2xl">
-                    <div className="max-w-full mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-4">
-                        {/* Left: Logo & Title Section */}
-                        <motion.div
-                            initial={{ x: -20, opacity: 0 }}
-                            animate={{ x: 0, opacity: 1 }}
-                            className="flex items-center gap-4 shrink-0"
-                        >
-                            <div className="bg-white p-1.5 rounded-lg shadow-xl shadow-cyan-500/10">
-                                <img
-                                    src="/logo.png"
-                                    alt="NeoSiam"
-                                    className="h-8 object-contain"
-                                />
-                            </div>
-                            <div className="hidden sm:flex flex-col">
-                                <span className="text-white font-black text-lg tracking-tight font-orbitron">
-                                    Neo<span className="text-cyan-400">Siam</span>
-                                </span>
-                                <span className="text-slate-500 text-[9px] font-black uppercase tracking-[0.3em] mt-0.5">
-                                    Operational Systems
-                                </span>
-                            </div>
-                        </motion.div>
-
-                        {/* Center: Navigation Tabs */}
-                        <nav className="flex items-center gap-1 bg-slate-900/50 rounded-2xl p-1 border border-white/5">
-                            {headerNavItems.map((item) => {
-                                const isActive = item.id === 'home';
-                                return (
-                                    <motion.button
-                                        key={item.id}
-                                        whileHover={{ y: -1 }}
-                                        whileTap={{ scale: 0.95 }}
-                                        onClick={() => onNavigate(item.id as any)}
-                                        className={`relative flex items-center gap-2 px-6 py-2.5 text-xs font-black tracking-widest transition-all duration-300 rounded-xl cursor-pointer ${isActive
-                                            ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-900 shadow-xl shadow-cyan-500/20'
-                                            : 'text-slate-400 hover:text-white hover:bg-white/5'
-                                            }`}
-                                    >
-                                        <item.icon size={14} />
-                                        <span className="hidden md:inline uppercase">{item.label}</span>
-                                    </motion.button>
-                                );
-                            })}
-                        </nav>
-
-                        {/* Right: Date, Time, User Section */}
-                        <div className="flex items-center gap-4">
-                            {/* Time Display */}
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                className="bg-gradient-to-r from-cyan-500/20 to-blue-500/20 border border-cyan-500/30 rounded-2xl px-4 py-2 hidden sm:flex items-center gap-3"
-                            >
-                                <Clock size={16} className="text-cyan-400" />
-                                <span className="text-cyan-400 font-black text-sm tracking-widest font-mono">
-                                    {formatTime(currentTime)}
-                                </span>
-                            </motion.div>
-
-                            {/* User Section */}
-                            {currentUser ? (
-                                <div className="flex items-center gap-4 bg-white/5 backdrop-blur-3xl border border-white/10 rounded-2xl px-3 py-1.5 hover:bg-white/10 transition-colors">
-                                    <div className="w-8 h-8 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-full flex items-center justify-center border border-white/10 shadow-lg">
-                                        <UserIcon size={16} className="text-slate-900" />
-                                    </div>
-                                    <div className="hidden lg:flex flex-col">
-                                        <span className="text-white font-black text-[10px] uppercase leading-none">
-                                            {currentUser.username}
-                                        </span>
-                                        <span className="text-cyan-400 text-[8px] font-black uppercase tracking-tighter mt-1 opacity-80">
-                                            {currentUser.role}
-                                        </span>
-                                    </div>
-                                    <div className="w-px h-6 bg-white/10 hidden lg:block" />
-                                    <motion.button
-                                        whileHover={{ scale: 1.1, color: '#f87171' }}
-                                        whileTap={{ scale: 0.9 }}
-                                        onClick={onLogout}
-                                        className="p-2 text-slate-400 hover:text-red-400 transition-all cursor-pointer"
-                                        title="คิกออฟ"
-                                    >
-                                        <LogOut size={16} />
-                                    </motion.button>
-                                </div>
-                            ) : (
-                                <motion.button
-                                    whileHover={{ scale: 1.05, boxShadow: '0 0 20px rgba(6,182,212,0.4)' }}
-                                    whileTap={{ scale: 0.95 }}
-                                    onClick={openLogin}
-                                    className="px-8 py-2.5 bg-cyan-400 hover:bg-cyan-300 text-slate-900 font-black rounded-2xl transition-all shadow-xl shadow-cyan-400/20 uppercase text-xs tracking-[0.2em] cursor-pointer"
-                                >
-                                    Login
-                                </motion.button>
-                            )}
+        <div className="pm-page max-w-[1300px] mx-auto">
+            {/* ส่วนหัวมือถือ (แบบ M1) — จอใหญ่ใช้แถบบน + แถบซ้ายของระบบ (แบบ W1) */}
+            <header className="pm-mhead md:hidden" style={{ margin: '-16px -16px 14px' }}>
+                <div className="px-4 pt-4 pb-6">
+                    <div className="flex items-center gap-3">
+                        {/* โลโก้บนกล่องขาวเสมอ (บนพื้นน้ำเงินตัว NEO จะกลืน) */}
+                        <div className="bg-white rounded-xl px-2.5 py-1.5 shadow-sm">
+                            <img src="/brand/neo-siam-logo.png" alt="NEO SIAM Logistics & Transport" className="h-9 md:h-11 w-auto" draggable={false} />
                         </div>
+                        <div className="text-[13px] leading-tight text-white font-medium">ระบบ<br />บริหารพาเลท</div>
+                        <div className="flex-1" />
+                        <button type="button" onClick={onLogout} className="w-11 h-11 rounded-full bg-white/15 grid place-items-center cursor-pointer" title="ออกจากระบบ" aria-label="ออกจากระบบ">
+                            <LogOut size={20} />
+                        </button>
                     </div>
+                    <div className="mt-4 text-[22px] md:text-3xl font-semibold">สวัสดี, {currentUser?.name || currentUser?.username}</div>
+                    <div className="mt-1 text-sm text-[#C9D3EE]">{today}</div>
+                    {canViewAll && setSelectedBranch ? (
+                        <label className="mt-3 relative inline-flex items-center bg-white/15 rounded-full pl-3 pr-8 py-1.5 text-[14px] cursor-pointer">
+                            <Warehouse size={16} className="mr-1.5" />
+                            <select
+                                value={selectedBranch}
+                                onChange={e => setSelectedBranch(e.target.value as BranchId | 'ALL')}
+                                className="appearance-none bg-transparent text-white font-medium outline-none cursor-pointer"
+                                aria-label="เลือกสาขา"
+                            >
+                                <option value="ALL" className="text-slate-900">ทุกสาขา</option>
+                                {BRANCHES.map(b => <option key={b.id} value={b.id} className="text-slate-900">{b.name}</option>)}
+                            </select>
+                            <ChevronDown size={16} className="absolute right-2.5 pointer-events-none" />
+                        </label>
+                    ) : (
+                        <div className="mt-3 inline-flex items-center gap-1.5 bg-white/15 rounded-full px-3 py-1.5 text-[14px]">
+                            <Warehouse size={16} /> {scopeName}
+                        </div>
+                    )}
                 </div>
             </header>
 
-            {/* Main Hero Section */}
-            <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 md:px-6 max-w-7xl mx-auto w-full py-8">
-                <div className="text-center mb-12">
-                    <motion.div
-                        initial={{ opacity: 0, y: -40 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="flex flex-col items-center"
-                    >
-                        <h1 className="text-4xl xs:text-5xl sm:text-6xl md:text-8xl lg:text-9xl font-black text-white tracking-tighter leading-none font-premium filter drop-shadow-2xl">
-                            NEOSIAM <span className="bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 bg-clip-text text-transparent">LOGISTICS</span>
-                        </h1>
-                        <h1 className="text-3xl xs:text-4xl sm:text-5xl md:text-6xl lg:text-8xl font-black text-white tracking-[0.2em] leading-none mt-4 font-premium opacity-90">
-                            & TRANSPORT
-                        </h1>
-                    </motion.div>
-
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 0.4 }}
-                        className="mt-12 flex flex-col items-center"
-                    >
-                        <p className="text-white text-base xs:text-lg sm:text-2xl md:text-3xl font-black tracking-[0.1em] mb-6 font-thai">
-                            บริษัท นีโอสยาม โลจิสติกส์ แอนด์ ทรานสปอร์ต จำกัด
-                        </p>
-                        <div className="w-48 h-1 bg-gradient-to-r from-transparent via-cyan-500 to-transparent rounded-full mb-8 shadow-[0_0_20px_rgba(6,182,212,0.8)]" />
-                        <p className="text-slate-300 text-sm sm:text-lg md:text-2xl font-bold tracking-wide max-w-4xl font-thai leading-relaxed italic">
-                            " ให้บริการด้านการขนส่ง และกระจายสินค้า ครบวงจร<br className="hidden sm:block" />
-                            <span className="text-cyan-400 not-italic font-black mt-2 inline-block">ก้าวไปข้างหน้ากับระบบจัดการข้อมูลที่แม่นยำ</span> "
-                        </p>
-                    </motion.div>
+            <main className="space-y-3 md:space-y-5">
+                {/* จอใหญ่ : หัวเรื่อง + ยอดแยกชนิด (แบบ W1) */}
+                <div className="hidden md:block">
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 14 }}>
+                        <h1 style={{ fontSize: 26, fontWeight: 600, color: 'var(--pm-navy)' }}>สวัสดี {currentUser?.name || currentUser?.username}</h1>
+                        <div className="pm-sub" style={{ fontSize: 14, paddingBottom: 4 }}>{today} · {scopeName}</div>
+                    </div>
+                    <div className="grid grid-cols-7 gap-3">
+                        {PALLET_ORDER.map(p => (
+                            <div key={p} className="pm-card" style={{ padding: '12px 14px', borderTop: `4px solid ${PALLET_DOT[p]}` }}>
+                                <div className="pm-sub" style={{ fontSize: 13 }}>{PALLET_SHORT[p]}</div>
+                                <div className="pm-num" style={{ fontSize: 26, fontWeight: 700 }}>{fmt(stockByType[p] || 0)}</div>
+                                <div className="pm-sub">ตัว</div>
+                            </div>
+                        ))}
+                    </div>
                 </div>
 
-                {/* Stats Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full max-w-6xl mt-8">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.5 }}
-                        whileHover={{ y: -10, backgroundColor: 'rgba(15, 23, 42, 0.9)' }}
-                        className="bg-slate-900/80 backdrop-blur-3xl border border-white/5 rounded-[2.5rem] p-10 flex flex-col items-center justify-center transition-all shadow-2xl group cursor-help"
-                    >
-                        <div className="w-16 h-16 bg-cyan-950/30 rounded-2xl flex items-center justify-center mb-6 border border-cyan-500/20 shadow-inner group-hover:scale-110 transition-transform">
-                            <Truck className="text-cyan-400" size={24} />
-                        </div>
-                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.4em] mb-2">Total Activity</p>
-                        {currentUser ? (
-                            <p className="text-white text-6xl font-black tracking-tighter">{totalJobs.toLocaleString()}</p>
-                        ) : (
-                            <Lock className="text-slate-800" size={40} />
-                        )}
-                    </motion.div>
+                {/* ช่องสแกน (แบบ M1 · จอใหญ่สแกนจากแถบบน) */}
+                <button type="button" className="pm-scanbar md:hidden" onClick={onScan}>
+                    <ScanLine size={22} color="var(--pm-blue)" /> สแกน QR ใบโอน เพื่อรับของ
+                    <span className="pm-cam"><Camera size={20} /></span>
+                </button>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.6 }}
-                        whileHover={{ y: -10, backgroundColor: 'rgba(15, 23, 42, 0.9)' }}
-                        className="bg-slate-900/80 backdrop-blur-3xl border border-white/5 rounded-[2.5rem] p-10 flex flex-col items-center justify-center transition-all shadow-2xl group cursor-help"
-                    >
-                        <div className="w-16 h-16 bg-blue-950/30 rounded-2xl flex items-center justify-center mb-6 border border-blue-500/20 shadow-inner group-hover:scale-110 transition-transform">
-                            <Clock className="text-blue-400" size={24} />
+                {/* การ์ดงาน (แบบ M1) */}
+                <div className="grid grid-cols-1 gap-3 md:hidden">
+                    <button type="button" className="pm-card pm-task" onClick={() => job('receive')}>
+                        <div className="pm-ic pm-ic-blue"><ArrowDownToLine size={28} /></div>
+                        <div style={{ flex: 1 }}>
+                            <h3>รับของเข้า</h3>
+                            <div className="pm-stats">
+                                <div>รอรับ<b className="pm-num" style={{ color: tasks.incoming ? 'var(--pm-warn)' : undefined }}>{tasks.incoming}</b></div>
+                                <div>รับวันนี้<b className="pm-num" style={{ color: 'var(--pm-ok)' }}>{tasks.recvToday}</b></div>
+                            </div>
                         </div>
-                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.4em] mb-2">Ongoing Flow</p>
-                        {currentUser ? (
-                            <p className="text-white text-6xl font-black tracking-tighter">{activeMovement.toLocaleString()}</p>
-                        ) : (
-                            <Lock className="text-slate-800" size={40} />
-                        )}
-                    </motion.div>
-
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.7 }}
-                        whileHover={{ y: -10, backgroundColor: 'rgba(15, 23, 42, 0.9)' }}
-                        className="bg-slate-900/80 backdrop-blur-3xl border border-white/5 rounded-[2.5rem] p-10 flex flex-col items-center justify-center transition-all shadow-2xl group cursor-help"
-                    >
-                        <div className="w-16 h-16 bg-green-950/30 rounded-2xl flex items-center justify-center mb-6 border border-green-500/20 shadow-inner group-hover:scale-110 transition-transform">
-                            <CheckCircle2 className="text-green-400" size={24} />
+                        <ChevronRight size={20} color="var(--pm-blue)" />
+                    </button>
+                    <button type="button" className="pm-card pm-task" onClick={() => job('send')}>
+                        <div className="pm-ic pm-ic-blue"><Send size={28} /></div>
+                        <div style={{ flex: 1 }}>
+                            <h3>ส่งไปสาขาอื่น</h3>
+                            <div className="pm-stats">
+                                <div>รอปลายทางรับ<b className="pm-num">{tasks.outgoing}</b></div>
+                                <div>ค้าง &gt; 24 ชม.<b className="pm-num" style={{ color: tasks.late ? 'var(--pm-bad)' : undefined }}>{tasks.late}</b></div>
+                            </div>
                         </div>
-                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.4em] mb-2">Success Rate</p>
-                        {currentUser ? (
-                            <p className="text-white text-6xl font-black tracking-tighter">{successRate}%</p>
-                        ) : (
-                            <Lock className="text-slate-800" size={40} />
-                        )}
-                    </motion.div>
+                        <ChevronRight size={20} color="var(--pm-blue)" />
+                    </button>
+                    <button type="button" className="pm-card pm-task" onClick={() => job('partnerIn')}>
+                        <div className="pm-ic pm-ic-gold"><PackagePlus size={28} /></div>
+                        <div style={{ flex: 1 }}>
+                            <h3>รับ / คืนคู่ค้า</h3>
+                            <div className="pm-sub" style={{ fontSize: 13 }}>ซีโน่ · Loscam · ล่ำสูง · HI-Q ตามสิทธิ์สาขา</div>
+                        </div>
+                        <ChevronRight size={20} color="var(--pm-blue)" />
+                    </button>
+                    <button type="button" className="pm-card pm-task" onClick={() => job('hub')}>
+                        <div className="pm-ic pm-ic-warn"><CircleAlert size={28} /></div>
+                        <div style={{ flex: 1 }}>
+                            <h3>รอตรวจสอบ</h3>
+                            <div className="pm-sub" style={{ fontSize: 13 }}>ส่วนขาด / เกิน / ผิดชนิด · {tasks.openDiff ? <b style={{ color: 'var(--pm-warn)' }}>{tasks.openDiff} รายการ</b> : 'ไม่มีค้าง'}</div>
+                        </div>
+                        <ChevronRight size={20} color="var(--pm-blue)" />
+                    </button>
                 </div>
 
-                {/* Sub Navigation */}
-                {currentUser && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.9 }}
-                        className="mt-16 w-full max-w-5xl"
-                    >
-                        <div className="flex flex-wrap justify-center gap-4">
-                            {visibleNavItems.map((item) => (
-                                <motion.button
-                                    key={item.id}
-                                    whileHover={{ y: -5, backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                                    whileTap={{ scale: 0.95 }}
-                                    onClick={() => onNavigate(item.id as any)}
-                                    className="px-8 py-4 bg-white/5 backdrop-blur-xl hover:bg-white/10 rounded-2xl text-white text-xs font-black uppercase tracking-widest border border-white/10 transition-all flex items-center justify-center gap-3 cursor-pointer shadow-lg active:shadow-inner"
-                                >
-                                    <item.icon size={18} className="text-cyan-400" />
-                                    <span>{item.label}</span>
-                                </motion.button>
-                            ))}
+                {/* ยอดในสาขา (แบบ M1 · จอใหญ่แสดงเป็นการ์ดด้านบนแล้ว) */}
+                <div className="pm-card md:hidden" style={{ padding: '12px 14px' }}>
+                    <div className="pm-sub" style={{ fontSize: 13, marginBottom: 8 }}>ยอดในสาขาตอนนี้ · {scopeName}</div>
+                    <div className="pm-chips" style={{ gap: 6 }}>
+                        {PALLET_ORDER.filter(p => stockByType[p]).map(p => (
+                            <span key={p} className="pm-pill" style={{ background: '#F3F6FB', color: 'var(--pm-ink)' }}>
+                                <i className="pm-dot" style={{ background: PALLET_DOT[p], width: 10, height: 10, borderRadius: 3 }} />
+                                {PALLET_SHORT[p]} <b className="pm-num">{fmt(stockByType[p])}</b>
+                            </span>
+                        ))}
+                        {PALLET_ORDER.every(p => !stockByType[p]) && <span className="pm-sub">ยังไม่มียอด</span>}
+                    </div>
+                </div>
+
+                {/* จอใหญ่ : งานรอทำ 3 × 2 + ความถูกต้องของยอด (แบบ W1) */}
+                <div className="hidden md:grid gap-4" style={{ gridTemplateColumns: '1.25fr 1fr' }}>
+                    <div className="pm-card" style={{ padding: 16 }}>
+                        <div className="pm-h" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}><Inbox size={18} /> งานรอทำ <span className="pm-sub" style={{ marginLeft: 'auto', fontSize: 13 }}>{scopeName}</span></div>
+                        <div className="grid grid-cols-3 gap-3">
+                            <button type="button" className="pm-tile" onClick={() => job('receive')}><ScanLine size={24} color="var(--pm-blue)" /><div><div className="pm-l">รอรับเข้า</div><div className="pm-v pm-num">{tasks.incoming}</div><div className="pm-sub">ใบโอนจากสาขาอื่น</div></div></button>
+                            <button type="button" className="pm-tile" onClick={() => job('send')}><Send size={24} color="var(--pm-blue)" /><div><div className="pm-l">ส่งแล้ว รอปลายทางรับ</div><div className="pm-v pm-num">{tasks.outgoing}</div><div className="pm-sub">ใบ</div></div></button>
+                            <button type="button" className={`pm-tile ${tasks.late ? 'pm-bad' : ''}`} onClick={() => job('send')}><Clock size={24} color={tasks.late ? 'var(--pm-bad)' : 'var(--pm-blue)'} /><div><div className="pm-l" style={tasks.late ? { color: 'var(--pm-bad)' } : undefined}>ค้างเกิน 24 ชม.</div><div className="pm-v pm-num" style={tasks.late ? { color: 'var(--pm-bad)' } : undefined}>{tasks.late}</div><div className="pm-sub">ตามให้ปลายทางกดรับ</div></div></button>
+                            <button type="button" className={`pm-tile ${tasks.openDiff ? 'pm-warn' : ''}`} onClick={() => job('hub')}><CircleAlert size={24} color="var(--pm-warn)" /><div><div className="pm-l" style={{ color: 'var(--pm-warn)' }}>รอตรวจสอบ</div><div className="pm-v pm-num" style={{ color: 'var(--pm-warn)' }}>{tasks.openDiff}</div><div className="pm-sub">ส่วนขาด / เกิน / ผิดชนิด</div></div></button>
+                            <button type="button" className="pm-tile pm-gold" onClick={() => job('requests')}><Hand size={24} color="#8A6200" /><div><div className="pm-l">ใบขอพาเลท</div><div className="pm-v" style={{ fontSize: 18, marginTop: 4 }}>เปิดดู ›</div><div className="pm-sub">ขอให้ส่ง / มาเก็บ</div></div></button>
+                            <button type="button" className="pm-tile pm-ok" onClick={() => onNavigate('inventory')}><ListChecks size={24} color="var(--pm-ok)" /><div><div className="pm-l">รอบนับถัดไป</div><div className="pm-v" style={{ fontSize: 20 }}>26 ธ.ค. 69</div><div className="pm-sub">ตามแผน D3</div></div></button>
                         </div>
-                    </motion.div>
-                )}
+                    </div>
+                    <div className="pm-card" style={{ padding: 16 }}>
+                        <div className="pm-h" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}><ShieldCheck size={18} /> ความถูกต้องของยอด{isAll ? '' : ` ${placeShort(selectedBranch)}`}</div>
+                        {!ledger ? (
+                            <div className="pm-sub" style={{ fontSize: 14, lineHeight: 1.8 }}>ยังไม่มีผลตรวจ<br />ระบบเทียบยอดที่เก็บกับยอดคำนวณจากประวัติทุกรายการ ทุกคืน 02:00 น.<br />ผลแรกจะขึ้นหลังเปิดใช้การตรวจทุกคืน</div>
+                        ) : (
+                            <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                                <div style={{ width: 118, height: 118, borderRadius: '50%', background: `conic-gradient(var(--pm-ok) 0 ${ledgerCells ? ((ledgerCells - ledgerBad) / ledgerCells) * 360 : 360}deg, var(--pm-bad) 0)`, display: 'grid', placeItems: 'center', flex: 'none' }}>
+                                    <div style={{ width: 88, height: 88, borderRadius: '50%', background: '#fff', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+                                        <div><b style={{ fontSize: 22 }}>{ledgerCells - ledgerBad}/{ledgerCells}</b><div className="pm-sub" style={{ fontSize: 11 }}>ช่องตรงประวัติ</div></div>
+                                    </div>
+                                </div>
+                                <div style={{ fontSize: 14, lineHeight: 1.8 }}>
+                                    {ledgerBad ? <span className="pm-pill pm-p-bad"><TriangleAlert size={14} /> {ledgerBad} ช่องไม่ตรง</span> : <span className="pm-pill pm-p-ok">ตรงทุกช่อง</span>}<br />
+                                    ตรวจล่าสุด {new Date(ledger.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} น.<br />
+                                    <span className="pm-sub">เทียบยอดที่เก็บกับยอดคำนวณจากประวัติทุกรายการ</span>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* เมนูอื่น (มือถือ) */}
+                <div className="grid grid-cols-3 gap-2.5 md:hidden">
+                    {shortcuts.filter(s => s.show !== false).map(s => (
+                        <button key={s.tab} type="button" onClick={() => onNavigate(s.tab)}
+                            className="pm-card min-h-[86px] flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]">
+                            <div className="w-10 h-10 rounded-xl pm-ic-blue grid place-items-center"><s.icon size={21} /></div>
+                            <span className="text-[13px] font-medium text-center leading-tight px-1">{s.label}</span>
+                        </button>
+                    ))}
+                </div>
+
+                {/* จอใหญ่ : เอกสารล่าสุดแบบตาราง (แบบ W1) */}
+                <div className="pm-card hidden md:block" style={{ padding: 16 }}>
+                    <div className="flex items-center gap-2 mb-2">
+                        <History size={18} color="var(--pm-navy)" /><div className="pm-h">เอกสารล่าสุด</div>
+                        <button type="button" onClick={() => onNavigate('history')} className="ml-auto text-sm cursor-pointer" style={{ color: 'var(--pm-blue)' }}>ดูทั้งหมด ›</button>
+                    </div>
+                    <table className="pm-table">
+                        <thead><tr><th>เลขที่</th><th>เวลา</th><th>จาก → ถึง</th><th>รายการ</th><th>ทะเบียนรถ</th><th>สถานะ</th></tr></thead>
+                        <tbody>
+                            {recent.map(rows => {
+                                const t = rows[0];
+                                const pending = t.status === 'PENDING';
+                                return (
+                                    <tr key={`${t.docNo}|${t.date}|${t.source}`}>
+                                        <td><b>{t.docNo}</b></td>
+                                        <td>{new Date(t.date).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                                        <td>{placeShort(t.source)} → {placeShort(t.dest)}</td>
+                                        <td>{rows.map(r => <span key={r.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginRight: 10 }}><i className="pm-dot" style={{ background: PALLET_DOT[r.palletId], width: 10, height: 10, borderRadius: 3 }} />{PALLET_SHORT[r.palletId]} <b className="pm-num">{r.qty}</b></span>)}</td>
+                                        <td>{t.carRegistration || '-'}</td>
+                                        <td><span className={`pm-pill ${pending ? 'pm-p-warn' : 'pm-p-ok'}`}>{pending ? 'รอปลายทางรับ' : 'รับแล้ว'}</span></td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* เอกสารล่าสุด (มือถือ) */}
+                <div className="pm-card md:hidden" style={{ padding: 14 }}>
+                    <div className="flex items-center gap-2 mb-1">
+                        <History size={18} color="var(--pm-navy)" />
+                        <div className="pm-h">เอกสารล่าสุด</div>
+                        <button type="button" onClick={() => onNavigate('history')} className="ml-auto text-sm cursor-pointer" style={{ color: 'var(--pm-blue)' }}>ดูทั้งหมด ›</button>
+                    </div>
+                    {recent.length === 0 ? (
+                        <div className="pm-sub py-4 text-center">ยังไม่มีเอกสาร</div>
+                    ) : recent.map(rows => {
+                        const t = rows[0];
+                        const pending = t.status === 'PENDING';
+                        const when = new Date(t.date).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                        return (
+                            <div key={`${t.docNo}|${t.date}|${t.source}`} className="py-2.5" style={{ borderTop: '1px solid #F0F3F9' }}>
+                                <div className="flex items-center gap-2">
+                                    <b className="truncate">{t.docNo}</b>
+                                    <span className={`ml-auto pm-pill ${pending ? 'pm-p-warn' : 'pm-p-ok'}`}>{pending ? 'รอปลายทางรับ' : 'เสร็จแล้ว'}</span>
+                                </div>
+                                <div className="pm-sub" style={{ fontSize: 13 }}>{when} น. · {placeShort(t.source)} → {placeShort(t.dest)}</div>
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 mt-0.5 text-[13px]">
+                                    {rows.map(r => (
+                                        <span key={r.id} className="inline-flex items-center gap-1.5">
+                                            <i className="pm-dot" style={{ background: PALLET_DOT[r.palletId], width: 10, height: 10, borderRadius: 3 }} />
+                                            {PALLET_SHORT[r.palletId] || r.palletId} <b className="pm-num">{r.qty}</b>
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
             </main>
-
-            {/* Footer */}
-            <footer className="relative z-10 py-10">
-                <div className="max-w-7xl mx-auto px-4 text-center">
-                    <div className="w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent mb-6" />
-                    <p className="text-slate-700 text-[10px] font-black uppercase tracking-[0.5em] hover:text-slate-500 transition-colors cursor-default">
-                        © 2569 NEOSIAM LOGISTICS & TRANSPORT. ENTERPRISE GRADE SYSTEM.
-                    </p>
-                </div>
-            </footer>
         </div>
     );
 };
-
 
 export default HomePage;

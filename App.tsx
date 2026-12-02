@@ -8,7 +8,8 @@ import HomePage from './components/home/HomePage';
 import Dashboard from './components/dashboard/Dashboard';
 import InventoryOverviewTab from './components/dashboard/InventoryOverviewTab';
 import PalletReportTab from './components/reports/PalletReportTab';
-import MovementTab from './components/movements/MovementTab';
+import MovementTab, { MovementJob } from './components/movements/MovementTab';
+import DiffReviewPanel from './components/movements/DiffReviewPanel';
 import MaintenanceTab from './components/maintenance/MaintenanceTab';
 import ScrapSalesTab from './components/maintenance/ScrapSalesTab.tsx';
 import { AnalyticsDashboard } from './components/analytics/AnalyticsDashboard';
@@ -19,7 +20,6 @@ import CountFreezeBanner from './components/layout/CountFreezeBanner';
 import SettingsTab from './components/settings/SettingsTab';
 import HistoryTab from './components/history/HistoryTab';
 import QRScannerModal from './components/common/QRScannerModal';
-import { QuickLoopRecord } from './components/movements/QuickLoopRecord';
 import PartnerPortal from './components/partner/PartnerPortal';
 import { BRANCHES } from './constants';
 // @ts-ignore
@@ -31,6 +31,8 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report'>('home');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  // งานย่อยของเมนู รับ - ส่ง (แถบล่างมือถือ "รับเข้า" / "ส่งออก" เปิดงานตรง)
+  const [movementJob, setMovementJob] = useState<MovementJob>('hub');
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   // Memoize canViewAll for performance
@@ -110,25 +112,8 @@ export default function App() {
     return <PartnerPortal currentUser={currentUser} onLogout={handleLogout} onSessionExpired={logout} />;
   }
 
-  // Layer 3: หน้าแรก (หลังล็อกอิน)
-  if (activeTab === 'home') {
-    return (
-      <div className="min-h-screen bg-slate-900 overflow-x-hidden selection:bg-blue-500/30">
-        <HomePage
-          currentUser={currentUser}
-          selectedBranch={selectedBranch}
-          stock={stock}
-          transactions={transactions}
-          onNavigate={handleNavigate}
-          onLogout={handleLogout}
-          openLogin={() => {}}
-        />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-blue-600/10">
+    <div className="flex min-h-screen bg-[#F3F6FB] font-sans text-[#16213E] selection:bg-blue-600/10">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -136,9 +121,11 @@ export default function App() {
         selectedBranch={selectedBranch}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
+        movementJob={movementJob}
+        setMovementJob={setMovementJob}
       />
 
-      <div className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'}`}>
+      <div className={`flex-1 min-w-0 flex flex-col transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'}`}>
         <Header
           activeTab={activeTab}
           currentUser={currentUser}
@@ -147,6 +134,9 @@ export default function App() {
           canViewAll={canViewAll}
           handleLogout={handleLogout}
           setIsScannerOpen={setIsScannerOpen}
+          onHome={() => setActiveTab('home')}
+          movementJob={movementJob}
+          onLate={() => { if (selectedBranch !== 'ALL') { setMovementJob('send'); setActiveTab('record'); } else setActiveTab('history'); }}
         />
 
         <QRScannerModal
@@ -157,7 +147,23 @@ export default function App() {
 
         <CountFreezeBanner />
 
-        <main className={`flex-1 overflow-y-auto w-full mx-auto pb-24 md:pb-8 ${activeTab === 'analytics' ? 'max-w-none p-0' : 'p-4 md:p-8 max-w-[1600px]'}`}>
+        <main className={`flex-1 overflow-y-auto w-full mx-auto pb-28 md:pb-8 ${activeTab === 'analytics' ? 'max-w-none p-0' : 'p-4 md:p-8 max-w-[1600px]'}`}>
+          {activeTab === 'home' && (
+            <HomePage
+              currentUser={currentUser}
+              selectedBranch={selectedBranch}
+              stock={stock}
+              transactions={transactions}
+              onNavigate={(tab) => { if (tab === 'record') setMovementJob('hub'); handleNavigate(tab as any); }}
+              onLogout={handleLogout}
+              openLogin={() => {}}
+              canViewAll={canViewAll}
+              setSelectedBranch={setSelectedBranch}
+              onScan={() => setIsScannerOpen(true)}
+              onJob={(j) => { setMovementJob(j); setActiveTab('record'); }}
+            />
+          )}
+
           {activeTab === 'inventory' && (
             <InventoryOverviewTab
               stock={stock}
@@ -190,7 +196,22 @@ export default function App() {
               transactions={transactions}
               selectedBranch={selectedBranch}
               currentUser={currentUser}
+              job={movementJob}
+              onJobChange={setMovementJob}
+              onScan={() => setIsScannerOpen(true)}
+              onHome={() => setActiveTab('home')}
             />
+          )}
+
+          {activeTab === 'record' && selectedBranch === 'ALL' && (
+            // ดูทุกสาขา : เห็นรายการรอตรวจสอบทุกสาขา (Admin ปิดเรื่องได้) · รับ / ส่งต้องเลือกสาขาก่อน
+            <div className="pm-page max-w-[1100px] mx-auto space-y-3">
+              <DiffReviewPanel selectedBranch={'ALL' as BranchId} />
+              <div className="pm-card" style={{ padding: 16 }}>
+                <div className="pm-h">เลือกสาขาก่อนทำรายการ</div>
+                <div className="pm-sub" style={{ marginTop: 4 }}>รับของ / ส่งของ / คู่ค้า ต้องเลือกสาขาที่แถบด้านบนก่อน</div>
+              </div>
+            </div>
           )}
 
           {activeTab === 'history' && (
@@ -238,11 +259,11 @@ export default function App() {
         setActiveTab={setActiveTab}
         selectedBranch={selectedBranch}
         currentUser={currentUser}
+        movementJob={movementJob}
+        setMovementJob={setMovementJob}
+        onScan={() => setIsScannerOpen(true)}
       />
-
-      {(selectedBranch === 'sai3' || selectedBranch === 'hub_nw') && (
-        <QuickLoopRecord selectedBranch={selectedBranch} />
-      )}
+      {/* ปุ่มลอย "บันทึกด่วน" (สายฟ้า) เดิมถูกนำออก : งานเดียวกันอยู่ที่ "รับจากคู่ค้า / คืนคู่ค้า" ตามแบบ (ไม่ลอยทับฟอร์ม) */}
     </div>
   );
 }

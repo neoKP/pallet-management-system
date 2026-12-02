@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldAlert, RefreshCw, Save, History, Search, Filter, AlertCircle } from 'lucide-react';
+import { ShieldAlert, RefreshCw, History, Search, AlertCircle, Building2, Truck } from 'lucide-react';
 import { useStock } from '../../contexts/StockContext';
 import { BRANCHES, EXTERNAL_PARTNERS, PALLET_TYPES } from '../../constants';
-import { PalletId, BranchId, Transaction } from '../../types';
+import { PalletId, BranchId } from '../../types';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import Swal from 'sweetalert2';
 import { format } from 'date-fns';
 import { calculatePartnerBalance } from '../../utils/businessLogic';
@@ -66,7 +67,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
 
             extraInfoHtml = `
                 <div class="bg-blue-50 p-3 rounded-lg mb-4 border border-blue-100">
-                    <p class="text-[10px] font-bold text-blue-600 uppercase mb-2">Loscam Debt Breakdown</p>
+                    <p class="text-[12px] font-bold text-blue-600 mb-2">ยอดค้างคืน Loscam</p>
                     <div class="flex justify-between items-center mb-1">
                         <span class="text-xs text-slate-600">รับจาก Neo Corp (หนี้):</span>
                         <span class="text-xs font-black text-slate-900">${totalBorrowed.toLocaleString()}</span>
@@ -76,7 +77,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                         <span class="text-xs font-black text-emerald-600">-${totalReturned.toLocaleString()}</span>
                     </div>
                     <div class="flex justify-between items-center pt-1">
-                        <span class="text-xs font-bold text-slate-800">คงเหลือต้องคืน (Net Debt):</span>
+                        <span class="text-xs font-bold text-slate-800">คงเหลือต้องคืน:</span>
                         <span class="text-sm font-black text-blue-700">${(totalBorrowed - totalReturned).toLocaleString()}</span>
                     </div>
                 </div>
@@ -84,7 +85,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
         }
 
         const { value: formValues } = await Swal.fire({
-            title: ' Stock Adjustment (Admin)',
+            title: 'ปรับยอดสต็อก (Admin)',
             html:
                 `<div class="text-left space-y-4">
                     ${extraInfoHtml}
@@ -98,12 +99,12 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                     <p class="text-[10px] text-slate-400 mt-1">ไม่บังคับเฉพาะกรณีตั้งยอดเริ่มต้นระบบ</p>
                     <div class="flex items-center gap-2 mt-4">
                         <input type="checkbox" id="swal-is-initial" class="w-4 h-4">
-                        <label for="swal-is-initial" class="text-sm font-bold text-slate-600">เป็นยอดเริ่มต้นระบบ (Initial Balance)</label>
+                        <label for="swal-is-initial" class="text-sm font-bold text-slate-600">เป็นยอดเริ่มต้นระบบ</label>
                     </div>
                     <div id="lot-date-container" class="mt-4 hidden animate-in fade-in slide-in-from-top-1">
-                        <label class="block text-sm font-bold text-slate-700 mb-1">วันที่ต้องการให้นับวันยืม (Lot Date)</label>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">วันที่เริ่มนับวันยืม</label>
                         <input id="swal-custom-date" type="date" class="swal2-input w-full m-0" value="${new Date().toISOString().split('T')[0]}">
-                        <p class="text-[10px] text-blue-500 mt-1">วันที่ระบุจะถูกใช้เป็นวันเริ่มต้นสำหรับคำนวณอายุ (Aging)</p>
+                        <p class="text-[11px] text-blue-500 mt-1">ใช้เป็นวันเริ่มต้นคำนวณอายุค้าง</p>
                     </div>
                 </div>`,
             didOpen: () => {
@@ -143,6 +144,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
         if (formValues) {
             try {
                 await adjustStock({
+                    expectedQty: currentQty, // ยอดที่เห็นตอนเปิดหน้าต่าง
                     targetId,
                     palletId,
                     newQty: formValues.newQty,
@@ -152,7 +154,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                     customDate: formValues.isInitial ? formValues.customDate : undefined,
                     referenceDocNo: formValues.referenceDocNo
                 });
-                Swal.fire({ icon: 'success', title: 'ปรับปรุงสำเร็จ', text: 'ยอดสต็อกถูกอัปเดตและบันทึก Audit Log แล้ว', timer: 2000 });
+                Swal.fire({ icon: 'success', title: 'ปรับปรุงสำเร็จ', text: 'อัปเดตยอดสต็อก และบันทึกประวัติการปรับยอดแล้ว', timer: 2000 });
             } catch (error: any) {
                 Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: error.message });
             }
@@ -165,137 +167,168 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
             .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [transactions]);
 
+    // ชื่อเป้าหมายในประวัติ — หาแบบเดิม (สาขา + คู่ค้า ไม่พบใช้รหัส)
+    const placeNameOf = (id: string) => [...BRANCHES, ...EXTERNAL_PARTNERS].find(x => x.id === id)?.name || id;
+
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
             <AuditToolsPanel userName={userName} />
 
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex bg-slate-100 p-1 rounded-2xl w-fit">
-                    <button
-                        onClick={() => setShowAuditOnly(false)}
-                        className={`px-6 py-2 rounded-xl text-xs font-black transition-all ${!showAuditOnly ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-                    >
-                        LIVE STOCK CONTROL
-                    </button>
-                    <button
-                        onClick={() => setShowAuditOnly(true)}
-                        className={`px-6 py-2 rounded-xl text-xs font-black transition-all ${showAuditOnly ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-                    >
-                        AUDIT LOGS ({auditLogs.length})
-                    </button>
-                </div>
-
-                {!showAuditOnly && (
-                    <div className="flex items-center gap-2">
-                        <div className="relative">
-                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="text"
-                                placeholder="Search entity..."
-                                value={searchQuery}
-                                onChange={e => setSearchQuery(e.target.value)}
-                                className="pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500/20 outline-none"
-                            />
-                        </div>
-                        <select
-                            value={filterType}
-                            onChange={(e: any) => setFilterType(e.target.value)}
-                            className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold bg-white"
-                            aria-label="Filter Type"
+            <div className="pm-card" style={{ padding: 14 }}>
+                <div className="flex flex-col md:flex-row md:items-center gap-3">
+                    <div className="grid grid-cols-2 gap-2 md:w-auto">
+                        <button
+                            type="button"
+                            onClick={() => setShowAuditOnly(false)}
+                            className={`pm-chip ${!showAuditOnly ? 'pm-on' : ''}`}
                         >
-                            <option value="ALL">ALL TYPES</option>
-                            <option value="BRANCH">INTERNAL BRANCHES</option>
-                            <option value="PARTNER">EXTERNAL PARTNERS</option>
-                        </select>
+                            ยอดปัจจุบัน / ปรับยอด
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowAuditOnly(true)}
+                            className={`pm-chip ${showAuditOnly ? 'pm-on' : ''}`}
+                        >
+                            ประวัติการปรับยอด ({auditLogs.length})
+                        </button>
                     </div>
-                )}
+
+                    {!showAuditOnly && (
+                        <div className="flex items-center gap-2 md:ml-auto">
+                            <div className="relative flex-1 md:w-64">
+                                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--pm-muted)' }} />
+                                <input
+                                    type="text"
+                                    placeholder="ค้นสาขา / คู่ค้า"
+                                    value={searchQuery}
+                                    onChange={e => setSearchQuery(e.target.value)}
+                                    className="w-full h-11 pl-9 pr-3 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[14px] focus:border-[#0A4FE0] outline-none"
+                                />
+                            </div>
+                            <select
+                                value={filterType}
+                                onChange={(e: any) => setFilterType(e.target.value)}
+                                className="h-11 px-3 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[14px] focus:border-[#0A4FE0] outline-none"
+                                aria-label="กรองกลุ่ม"
+                            >
+                                <option value="ALL">ทั้งหมด</option>
+                                <option value="BRANCH">สาขาของบริษัท</option>
+                                <option value="PARTNER">คู่ค้าภายนอก</option>
+                            </select>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {showAuditOnly ? (
-                <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-                    <div className="p-6 border-b border-slate-50 bg-slate-50/50 flex items-center gap-3">
-                        <History className="text-slate-400" size={20} />
-                        <h3 className="font-black text-slate-900">Adjustment History & Audit Trail</h3>
+                <div className="pm-card overflow-hidden">
+                    <div className="flex items-center gap-2" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                        <History size={20} style={{ color: 'var(--pm-navy)' }} />
+                        <h3 className="pm-h">ประวัติการปรับยอด</h3>
                     </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100">
-                                <tr>
-                                    <th className="p-4 pl-6 text-[10px] font-black uppercase tracking-widest">Date / Doc No</th>
-                                    <th className="p-4 text-[10px] font-black uppercase tracking-widest">Target</th>
-                                    <th className="p-4 text-[10px] font-black uppercase tracking-widest">Change (From ➔ To)</th>
-                                    <th className="p-4 text-[10px] font-black uppercase tracking-widest">Reason / Admin</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {auditLogs.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={4} className="p-20 text-center text-slate-400 font-bold">No audit logs found.</td>
-                                    </tr>
-                                ) : (
-                                    auditLogs.map(log => {
-                                        const targetId = log.source === 'SYSTEM_ADJUSTMENT' ? log.dest : log.source;
-                                        const targetName = [...BRANCHES, ...EXTERNAL_PARTNERS].find(e => e.id === targetId)?.name || targetId;
-                                        const delta = log.source === 'SYSTEM_ADJUSTMENT' ? log.qty : -log.qty;
+                    {auditLogs.length === 0 ? (
+                        <div className="py-16 text-center pm-sub" style={{ fontSize: 14 }}>ยังไม่มีประวัติการปรับยอด</div>
+                    ) : (
+                        <>
+                            {/* มือถือ */}
+                            <div className="md:hidden">
+                                {auditLogs.map(log => {
+                                    const targetId = log.source === 'SYSTEM_ADJUSTMENT' ? log.dest : log.source;
+                                    const delta = log.source === 'SYSTEM_ADJUSTMENT' ? log.qty : -log.qty;
+                                    return (
+                                        <div key={log.id} className="pm-line" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+                                            <div className="flex items-center gap-2">
+                                                <b className="text-[15px] truncate">{placeNameOf(targetId)}</b>
+                                                <span className={`ml-auto pm-pill ${delta > 0 ? 'pm-p-ok' : 'pm-p-bad'} pm-num`}>{delta > 0 ? '+' : ''}{delta}</span>
+                                            </div>
+                                            <div className="flex items-center gap-2 text-[13px]">
+                                                <i className="pm-dot" style={{ background: PALLET_DOT[log.palletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                                                {PALLET_SHORT[log.palletId] || PALLET_TYPES.find(p => p.id === log.palletId)?.name}
+                                                <span className="pm-sub" style={{ textDecoration: 'line-through' }}>{log.previousQty}</span>→<b className="pm-num">{(log.previousQty || 0) + delta}</b>
+                                            </div>
+                                            <div className="text-[13px]">{log.note}</div>
+                                            <div className="pm-sub">
+                                                {format(new Date(log.date), 'dd/MM/yyyy HH:mm')} · {log.docNo}{log.referenceDocNo ? ` · อ้างอิง ${log.referenceDocNo}` : ''} · {log.adjustedBy || 'SYSTEM'}
+                                                {log.isInitial && <span className="pm-pill pm-p-blue ml-1" style={{ fontSize: 11, padding: '0 8px' }}>ยอดเริ่มต้น</span>}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            {/* จอใหญ่ */}
+                            <div className="hidden md:block overflow-x-auto">
+                                <table className="pm-table">
+                                    <thead>
+                                        <tr>
+                                            <th style={{ paddingLeft: 16 }}>วันที่ / เลขที่</th>
+                                            <th>สาขา / คู่ค้า</th>
+                                            <th>เปลี่ยนจาก → เป็น</th>
+                                            <th>เหตุผล / ผู้ปรับ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {auditLogs.map(log => {
+                                            const targetId = log.source === 'SYSTEM_ADJUSTMENT' ? log.dest : log.source;
+                                            const delta = log.source === 'SYSTEM_ADJUSTMENT' ? log.qty : -log.qty;
 
-                                        return (
-                                            <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
-                                                <td className="p-4 pl-6">
-                                                    <div className="font-black text-slate-900">{format(new Date(log.date), 'dd/MM/yyyy HH:mm')}</div>
-                                                    <div className="text-[10px] font-mono text-slate-400 uppercase">{log.docNo}</div>
-                                                </td>
-                                                <td className="p-4">
-                                                    <div className="font-bold text-slate-700">{targetName}</div>
-                                                    <div className="text-[10px] font-black text-blue-500 uppercase">{PALLET_TYPES.find(p => p.id === log.palletId)?.name}</div>
-                                                </td>
-                                                <td className="p-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-slate-400 line-through">{log.previousQty}</span>
-                                                        <span className="font-black text-slate-900">{(log.previousQty || 0) + delta}</span>
-                                                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${delta > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
-                                                            {delta > 0 ? '+' : ''}{delta}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="p-4">
-                                                    <div className="text-xs font-bold text-slate-800">{log.note}</div>
-                                                    {log.referenceDocNo && (
-                                                        <div className="text-[10px] font-mono font-bold text-blue-600 mt-0.5">อ้างอิง: {log.referenceDocNo}</div>
-                                                    )}
-                                                    <div className="text-[10px] font-black text-slate-400 uppercase flex items-center gap-1 mt-1">
-                                                        <ShieldAlert size={10} /> {log.adjustedBy || 'SYSTEM'}
-                                                        {log.isInitial && <span className="ml-2 px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded text-[8px]">INITIAL</span>}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                            return (
+                                                <tr key={log.id}>
+                                                    <td className="whitespace-nowrap" style={{ paddingLeft: 16 }}>
+                                                        <div style={{ fontWeight: 600 }}>{format(new Date(log.date), 'dd/MM/yyyy HH:mm')}</div>
+                                                        <div className="pm-sub">{log.docNo}</div>
+                                                    </td>
+                                                    <td>
+                                                        <b>{placeNameOf(targetId)}</b>
+                                                        <div className="inline-flex items-center gap-1.5 pm-sub" style={{ display: 'flex' }}>
+                                                            <i className="pm-dot" style={{ background: PALLET_DOT[log.palletId] || '#667085', width: 9, height: 9, borderRadius: 2 }} />
+                                                            {PALLET_SHORT[log.palletId] || PALLET_TYPES.find(p => p.id === log.palletId)?.name}
+                                                        </div>
+                                                    </td>
+                                                    <td className="whitespace-nowrap">
+                                                        <span className="pm-sub" style={{ textDecoration: 'line-through', fontSize: 14 }}>{log.previousQty}</span>
+                                                        {' → '}
+                                                        <b className="pm-num">{(log.previousQty || 0) + delta}</b>
+                                                        {' '}
+                                                        <span className={`pm-pill ${delta > 0 ? 'pm-p-ok' : 'pm-p-bad'} pm-num`} style={{ fontSize: 12 }}>{delta > 0 ? '+' : ''}{delta}</span>
+                                                    </td>
+                                                    <td>
+                                                        <div>{log.note}</div>
+                                                        {log.referenceDocNo && <div className="text-[12px]" style={{ color: 'var(--pm-blue)' }}>อ้างอิง : {log.referenceDocNo}</div>}
+                                                        <div className="pm-sub flex items-center gap-1 mt-0.5">
+                                                            <ShieldAlert size={11} /> {log.adjustedBy || 'SYSTEM'}
+                                                            {log.isInitial && <span className="pm-pill pm-p-blue ml-1" style={{ fontSize: 11, padding: '0 8px' }}>ยอดเริ่มต้น</span>}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 gap-3">
                     {entities.map(e => (
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             key={e.id}
-                            className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-6"
+                            className="pm-card flex flex-col xl:flex-row xl:items-center gap-4"
+                            style={{ padding: 16 }}
                         >
-                            <div className="flex items-center gap-4">
-                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-white shadow-lg ${e.type === 'BRANCH' ? 'bg-slate-900' : 'bg-blue-600'
-                                    }`}>
-                                    {e.type === 'BRANCH' ? 'B' : 'P'}
+                            <div className="flex items-center gap-3 xl:w-56 shrink-0">
+                                <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={e.type === 'BRANCH' ? { background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' } : { background: 'var(--pm-warn-soft)', color: 'var(--pm-warn)' }}>
+                                    {e.type === 'BRANCH' ? <Building2 size={20} /> : <Truck size={20} />}
                                 </div>
-                                <div>
-                                    <h4 className="font-black text-slate-900 text-lg">{e.name}</h4>
-                                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{e.id} | {e.type}</p>
+                                <div className="min-w-0">
+                                    <h4 className="font-semibold text-[16px] leading-tight" style={{ color: 'var(--pm-navy)' }}>{e.name}</h4>
+                                    <p className="pm-sub">{e.id} · {e.type === 'BRANCH' ? 'สาขา' : 'คู่ค้า'}</p>
                                 </div>
                             </div>
 
-                            <div className={`flex-1 grid gap-4 ${e.id === 'loscam_wangnoi' ? 'grid-cols-1 max-w-[240px]' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6'}`}>
+                            <div className={`flex-1 grid gap-2 ${e.id === 'loscam_wangnoi' ? 'grid-cols-1 max-w-[260px]' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6'}`}>
                                 {PALLET_TYPES.map(pt => {
                                     // STRICT RULE FOR LOSCAM MAIN ACCOUNT: ONLY RED
                                     if (e.id === 'loscam_wangnoi') {
@@ -321,56 +354,38 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                                     const hubBalance = e.type === 'PARTNER' ? calculatePartnerBalance(hubTxs, e.id, pt.id) : 0;
                                     const showBreakdown = e.type === 'PARTNER' && (sai3Balance !== 0 || hubBalance !== 0);
 
-                                    // Manual Color Mapping for better control
-                                    let colorClass = 'border-slate-200 text-slate-500 bg-slate-50 hover:bg-slate-100 hover:border-slate-300';
-                                    let badgeClass = 'bg-slate-200 text-slate-500';
-
-                                    if (pt.id === 'loscam_red') {
-                                        colorClass = 'border-l-4 border-l-red-500 border-t border-r border-b border-slate-100 bg-red-50/30 hover:bg-red-50 hover:border-red-200';
-                                        badgeClass = 'bg-red-100 text-red-700';
-                                    } else if (pt.id === 'loscam_yellow') {
-                                        colorClass = 'border-l-4 border-l-yellow-400 border-t border-r border-b border-slate-100 bg-yellow-50/30 hover:bg-yellow-50 hover:border-yellow-200';
-                                        badgeClass = 'bg-yellow-100 text-yellow-700';
-                                    } else if (pt.id === 'loscam_blue') {
-                                        colorClass = 'border-l-4 border-l-blue-400 border-t border-r border-b border-slate-100 bg-blue-50/30 hover:bg-blue-50 hover:border-blue-200';
-                                        badgeClass = 'bg-blue-100 text-blue-700';
-                                    } else if (pt.id === 'hiq') {
-                                        colorClass = 'border-l-4 border-l-orange-500 border-t border-r border-b border-slate-100 bg-orange-50/30 hover:bg-orange-50 hover:border-orange-200';
-                                        badgeClass = 'bg-orange-100 text-orange-700';
-                                    }
-
                                     return (
-                                        <div key={pt.id} className={`p-3 rounded-xl transition-all group relative overflow-hidden ${colorClass}`}>
-                                            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <div className={`w-2 h-2 rounded-full ${badgeClass.split(' ')[0].replace('bg-', 'bg-')}`}></div>
+                                        <div key={pt.id} className="rounded-xl" style={{ padding: '10px 12px', background: '#F8FAFE', border: '1px solid #EDF1F8' }}>
+                                            <div className="flex items-center gap-1.5 text-[13px] mb-1 min-w-0">
+                                                <i className="pm-dot" style={{ background: PALLET_DOT[pt.id as PalletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                                                <span className="truncate">{PALLET_SHORT[pt.id as PalletId] || pt.name}</span>
                                             </div>
-                                            <p className={`text-[9px] font-black uppercase tracking-tighter mb-2 ${badgeClass.replace('bg-', 'text-').split(' ')[1]}`}>
-                                                {pt.name}
-                                            </p>
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className={`text-xl font-black ${String(currentQty) !== '0' ? 'text-slate-900' : 'text-slate-300'}`}>{currentQty}</span>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="pm-num text-[22px] font-bold" style={{ color: String(currentQty) !== '0' ? 'var(--pm-ink)' : '#B4BCCF' }}>{currentQty}</span>
                                                 <button
                                                     onClick={() => handleAdjust(e.id, pt.id, currentQty)}
-                                                    className="p-1.5 bg-white rounded-lg text-slate-400 hover:text-blue-600 hover:shadow-sm transition-all border border-slate-100 opacity-0 group-hover:opacity-100 shadow-sm"
-                                                    title="Adjust Stock"
+                                                    className="w-11 h-11 md:w-9 md:h-9 rounded-xl grid place-items-center border transition-colors shrink-0"
+                                                    style={{ background: '#fff', color: 'var(--pm-blue)', borderColor: '#D5E3FF' }}
+                                                    title="ปรับยอด"
+                                                    aria-label={`ปรับยอด ${pt.name} ของ ${e.name}`}
                                                 >
-                                                    <RefreshCw size={14} />
+                                                    <RefreshCw size={15} />
                                                 </button>
                                             </div>
 
-                                            {/* Branch Breakdown for Partners */}
+                                            {/* แยกยอดคู่ค้าตามสาขา */}
                                             {showBreakdown && (
-                                                <div className="flex flex-col gap-0.5 mt-1 border-t border-slate-100 pt-1">
+                                                <div className="flex flex-col gap-0.5 mt-1.5 pt-1.5" style={{ borderTop: '1px solid var(--pm-line)' }}>
                                                     {sai3Balance !== 0 && (
-                                                        <div className="flex justify-between items-center text-[9px]">
-                                                            <span className="text-slate-500 font-bold">สาย3</span>
-                                                            <span className="font-mono font-bold text-indigo-600">{sai3Balance}</span>
+                                                        <div className="flex justify-between items-center text-[12px]">
+                                                            <span className="pm-sub">สาย 3</span>
+                                                            <b className="pm-num">{sai3Balance}</b>
                                                         </div>
                                                     )}
                                                     {hubBalance !== 0 && (
-                                                        <div className="flex justify-between items-center text-[9px]">
-                                                            <span className="text-slate-500 font-bold">NW</span>
-                                                            <span className="font-mono font-bold text-pink-600">{hubBalance}</span>
+                                                        <div className="flex justify-between items-center text-[12px]">
+                                                            <span className="pm-sub">NW</span>
+                                                            <b className="pm-num">{hubBalance}</b>
                                                         </div>
                                                     )}
                                                 </div>
@@ -380,19 +395,9 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                                 })}
                             </div>
 
-                            <div className="flex md:flex-col gap-2">
-                                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${e.type === 'BRANCH' ? 'bg-slate-100 text-slate-500' : 'bg-blue-50 text-blue-600'
-                                    }`}>
-                                    {e.type}
-                                </span>
-                            </div>
-
-                            {/* Loscam Breakdown - Visible Directly for Main Account */}
+                            {/* ยอดหนี้ Loscam บัญชีหลัก */}
                             {e.id === 'loscam_wangnoi' && (
-                                <div className="hidden xl:block absolute -bottom-16 -right-16 w-64 h-64 bg-blue-50 rounded-full opacity-20 pointer-events-none" />
-                            )}
-                            {e.id === 'loscam_wangnoi' && (
-                                <div className="w-full md:w-auto mt-4 md:mt-0 md:ml-6 p-4 bg-blue-50/50 border border-blue-100 rounded-2xl flex flex-col gap-2 min-w-[240px]">
+                                <div className="rounded-2xl flex flex-col gap-1.5 xl:min-w-[260px]" style={{ padding: 14, background: 'var(--pm-blue-soft)' }}>
                                     {(() => {
                                         // 1. Borrowed from Neo Corp (Standard IN)
                                         const totalBorrowed = transactions
@@ -405,7 +410,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                                             .reduce((sum, t) => sum + t.qty, 0);
 
                                         // 3. Adjustments / Initial Balance (Specific to Loscam Main Account)
-                                        // Note: For Partners, Adjustments affect the balance directly. 
+                                        // Note: For Partners, Adjustments affect the balance directly.
                                         // Positive Adjust = Increase Debt/Stock (Treat as Borrowed/Opening)
                                         // Negative Adjust = Decrease Debt/Stock (Treat as Returned/Correction)
                                         const totalAdjust = transactions
@@ -421,24 +426,24 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
 
                                         return (
                                             <>
-                                                <div className="flex justify-between items-center">
-                                                    <span className="text-[10px] font-bold text-slate-500 uppercase">รับจาก Neo Corp</span>
-                                                    <span className="text-sm font-black text-slate-900">{totalBorrowed.toLocaleString()}</span>
+                                                <div className="flex justify-between items-center text-[13px]">
+                                                    <span className="pm-sub" style={{ fontSize: 13 }}>รับจาก Neo Corp</span>
+                                                    <b className="pm-num">{totalBorrowed.toLocaleString()}</b>
                                                 </div>
-                                                <div className="flex justify-between items-center">
-                                                    <span className="text-[10px] font-bold text-slate-500 uppercase">ยอดยกมา/ปรับปรุง</span>
-                                                    <span className={`text-sm font-black ${totalAdjust >= 0 ? 'text-blue-600' : 'text-red-500'}`}>
+                                                <div className="flex justify-between items-center text-[13px]">
+                                                    <span className="pm-sub" style={{ fontSize: 13 }}>ยอดยกมา / ปรับปรุง</span>
+                                                    <b className="pm-num" style={{ color: totalAdjust >= 0 ? 'var(--pm-blue)' : 'var(--pm-bad)' }}>
                                                         {totalAdjust > 0 ? '+' : ''}{totalAdjust.toLocaleString()}
-                                                    </span>
+                                                    </b>
                                                 </div>
-                                                <div className="flex justify-between items-center">
-                                                    <span className="text-[10px] font-bold text-slate-500 uppercase">คืน Loscam</span>
-                                                    <span className="text-sm font-black text-emerald-600">-{totalReturned.toLocaleString()}</span>
+                                                <div className="flex justify-between items-center text-[13px]">
+                                                    <span className="pm-sub" style={{ fontSize: 13 }}>คืน Loscam</span>
+                                                    <b className="pm-num" style={{ color: 'var(--pm-ok)' }}>-{totalReturned.toLocaleString()}</b>
                                                 </div>
-                                                <div className="w-full h-px bg-blue-200 my-1" />
+                                                <div className="w-full h-px my-1" style={{ background: '#C9D9FB' }} />
                                                 <div className="flex justify-between items-center">
-                                                    <span className="text-xs font-black text-blue-700 uppercase">Net Debt</span>
-                                                    <span className={`text-base font-black ${netDebt > 0 ? 'text-red-500' : 'text-blue-700'}`}>{netDebt.toLocaleString()}</span>
+                                                    <span className="font-semibold text-[14px]" style={{ color: 'var(--pm-navy)' }}>คงค้างต้องคืน</span>
+                                                    <b className="pm-num text-[18px]" style={{ color: netDebt > 0 ? 'var(--pm-bad)' : 'var(--pm-blue)' }}>{netDebt.toLocaleString()}</b>
                                                 </div>
                                             </>
                                         );
@@ -449,9 +454,9 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                     ))}
 
                     {entities.length === 0 && (
-                        <div className="p-20 text-center bg-white rounded-[3rem] border border-dashed border-slate-200">
-                            <AlertCircle className="mx-auto text-slate-300 mb-4" size={48} />
-                            <p className="text-slate-400 font-bold uppercase tracking-widest">No matching entities found.</p>
+                        <div className="pm-card py-16 text-center">
+                            <AlertCircle className="mx-auto mb-3" size={40} style={{ color: '#B4BCCF' }} />
+                            <p className="pm-sub" style={{ fontSize: 14 }}>ไม่พบสาขา / คู่ค้าที่ค้นหา</p>
                         </div>
                     )}
                 </div>

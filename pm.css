@@ -1,0 +1,99 @@
+/* =====================================================================
+   ชุดหน้าจอตามแบบที่อนุมัติ (D9 · แบบ M1–M5 / W1–W4 · 2 ธ.ค. 2569)
+   คัดจาก CSS ของภาพแบบโดยตรง (base.css ของภาพแบบ) ใส่ชื่อนำหน้า pm- กันชนกับของเดิม
+   สีจากโลโก้ : น้ำเงินเข้ม #0B1F5E · น้ำเงิน #0A4FE0 · ทอง #E0A100 / #F5C518
+   ===================================================================== */
+:root {
+  --pm-navy: #0B1F5E; --pm-navy2: #061545; --pm-blue: #0A4FE0; --pm-blue2: #1E6BFF; --pm-blue-soft: #EAF1FF;
+  --pm-gold: #E0A100; --pm-gold2: #F5C518; --pm-gold-soft: #FFF6DB;
+  --pm-ok: #12A150; --pm-ok-soft: #E5F6EC; --pm-warn: #E07B00; --pm-warn-soft: #FFF1DE; --pm-bad: #D92D20; --pm-bad-soft: #FDECEA;
+  --pm-ink: #16213E; --pm-muted: #5B6785; --pm-line: #E3E8F2; --pm-bg: #F3F6FB;
+}
+.pm-page { font-family: 'Kanit', sans-serif; color: var(--pm-ink); }
+.pm-card { background: #fff; border-radius: 16px; box-shadow: 0 1px 2px rgba(16,33,80,.06), 0 4px 14px rgba(16,33,80,.05); border: 1px solid #EDF1F8; }
+.pm-h { font-size: 17px; font-weight: 600; color: var(--pm-navy); }
+.pm-label { font-size: 13px; color: var(--pm-muted); font-weight: 500; margin-bottom: 6px; }
+.pm-sub { font-size: 12px; color: var(--pm-muted); }
+.pm-num { font-variant-numeric: tabular-nums; }
+.pm-dot { width: 14px; height: 14px; border-radius: 4px; display: inline-block; flex: none; }
+
+/* การ์ดงาน (แบบ M1) */
+.pm-task { display: flex; gap: 12px; align-items: center; padding: 14px; width: 100%; text-align: left; cursor: pointer; }
+.pm-task:active { transform: scale(.99); }
+.pm-task .pm-ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.pm-task h3 { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.pm-task .pm-stats { display: flex; gap: 14px; margin-top: 4px; }
+.pm-task .pm-stats div { font-size: 12px; color: var(--pm-muted); }
+.pm-task .pm-stats b { display: block; font-size: 20px; line-height: 1.1; }
+.pm-ic-blue { background: var(--pm-blue-soft); color: var(--pm-blue); }
+.pm-ic-gold { background: var(--pm-gold-soft); color: #8A6200; }
+.pm-ic-warn { background: var(--pm-warn-soft); color: var(--pm-warn); }
+.pm-ic-ok { background: var(--pm-ok-soft); color: var(--pm-ok); }
+
+/* แถวรายการ + ปุ่มบวก / ลบ (แบบ M2 / M3) */
+.pm-line { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #F0F3F9; }
+.pm-line:last-child { border-bottom: 0; }
+.pm-line .pm-nm { font-weight: 600; font-size: 15px; }
+.pm-stepper { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+.pm-stepper button { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: var(--pm-blue-soft); color: var(--pm-blue); border: 0; cursor: pointer; }
+.pm-stepper button.pm-plus { background: var(--pm-blue); color: #fff; }
+.pm-stepper button:disabled { opacity: .4; cursor: not-allowed; }
+.pm-stepper input { width: 64px; height: 44px; border: 1.5px solid var(--pm-line); border-radius: 10px; text-align: center; font: 600 18px 'Kanit', sans-serif; color: var(--pm-ink); background: #fff; }
+.pm-stepper input.pm-on { border-color: var(--pm-blue); color: var(--pm-blue); }
+.pm-stepper input.pm-warn { border-color: var(--pm-warn); }
+.pm-stepper input.pm-bad { border-color: var(--pm-bad); color: var(--pm-bad); }
+
+/* ชิปเลือก */
+.pm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-chip { border: 1.5px solid var(--pm-line); background: #fff; border-radius: 12px; padding: 10px 12px; min-height: 44px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; color: var(--pm-ink); font-family: 'Kanit', sans-serif; }
+.pm-chip.pm-on { border-color: var(--pm-blue); background: var(--pm-blue-soft); color: var(--pm-blue); font-weight: 600; }
+
+/* ปุ่ม */
+.pm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; font-weight: 600; font-family: 'Kanit', sans-serif; border: 0; padding: 12px 20px; font-size: 16px; min-height: 48px; cursor: pointer; white-space: nowrap; }
+.pm-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pm-btn-primary { background: linear-gradient(180deg, var(--pm-blue2), var(--pm-blue)); color: #fff; box-shadow: 0 6px 16px rgba(10,79,224,.28); }
+.pm-btn-gold { background: linear-gradient(180deg, var(--pm-gold2), var(--pm-gold)); color: #2B1D00; box-shadow: 0 6px 16px rgba(224,161,0,.3); }
+.pm-btn-ghost { background: #fff; border: 1.5px solid var(--pm-line); color: var(--pm-ink); }
+.pm-btn-danger { background: #fff; border: 1.5px solid #F6C9C4; color: var(--pm-bad); }
+
+/* แจ้งเตือน / ป้าย */
+.pm-notice { border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; font-size: 14px; }
+.pm-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.pm-p-ok { background: var(--pm-ok-soft); color: var(--pm-ok); }
+.pm-p-warn { background: var(--pm-warn-soft); color: var(--pm-warn); }
+.pm-p-bad { background: var(--pm-bad-soft); color: var(--pm-bad); }
+.pm-p-blue { background: var(--pm-blue-soft); color: var(--pm-blue); }
+
+/* แถบปุ่มบันทึกติดล่าง (แบบ M2 / M3) — มือถือติดขอบล่างจอ เหนือแถบเมนูล่าง · จอใหญ่ติดล่างของเนื้อหา */
+.pm-bottombar { position: sticky; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--pm-line); padding: 12px 14px 14px; display: flex; gap: 10px; align-items: center; border-radius: 14px; }
+@media (max-width: 767px) {
+  .pm-bottombar { position: fixed; left: 0; right: 0; bottom: calc(74px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -4px 14px rgba(16,33,80,.06); }
+  .pm-bottombar-space { height: 92px; }
+}
+/* การ์ดเฉพาะจอใหญ่ (มือถือวางบนพื้นตามแบบ M3) */
+@media (min-width: 1024px) { .pm-lgcard { background: #fff; border-radius: 16px; box-shadow: 0 1px 2px rgba(16,33,80,.06), 0 4px 14px rgba(16,33,80,.05); border: 1px solid #EDF1F8; padding: 16px; } }
+/* ตารางแบบ W1 / W2 */
+.pm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pm-table th { text-align: left; color: var(--pm-muted); font-weight: 500; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--pm-line); background: #F8FAFE; }
+.pm-table td { padding: 9px 10px; border-bottom: 1px solid #F0F3F9; vertical-align: middle; }
+.pm-table .pm-r { text-align: right; }
+/* ช่องงาน 3 × 2 (แบบ W1) */
+.pm-tile { border-radius: 14px; padding: 14px; display: flex; gap: 12px; align-items: flex-start; background: var(--pm-blue-soft); text-align: left; cursor: pointer; border: 0; font-family: 'Kanit', sans-serif; }
+.pm-tile .pm-v { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.pm-tile .pm-l { font-size: 14px; font-weight: 500; }
+.pm-tile.pm-warn { background: var(--pm-warn-soft); } .pm-tile.pm-bad { background: var(--pm-bad-soft); } .pm-tile.pm-ok { background: var(--pm-ok-soft); } .pm-tile.pm-gold { background: var(--pm-gold-soft); }
+
+/* ช่องสแกน (แบบ M1) */
+.pm-scanbar { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 10px 10px 14px; color: var(--pm-muted); border: 1.5px solid var(--pm-blue2); box-shadow: 0 6px 18px rgba(30,107,255,.18); width: 100%; cursor: pointer; font-size: 15px; font-family: 'Kanit', sans-serif; }
+.pm-scanbar .pm-cam { margin-left: auto; width: 40px; height: 40px; border-radius: 10px; background: var(--pm-blue); color: #fff; display: grid; place-items: center; }
+
+/* แถบล่างมือถือ + ปุ่มสแกนทองตรงกลาง (แบบ M1–M5) */
+.pm-nav { height: 74px; background: #fff; border-top: 1px solid var(--pm-line); display: flex; justify-content: space-around; align-items: center; padding: 0 6px 8px; }
+.pm-nav button.pm-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--pm-muted); width: 72px; padding: 6px 0; border-radius: 12px; background: none; border: 0; cursor: pointer; font-family: 'Kanit', sans-serif; }
+.pm-nav button.pm-tab.pm-on { color: #fff; background: var(--pm-blue); }
+.pm-nav .pm-fab { width: 62px; height: 62px; border-radius: 50%; margin-top: -34px; background: linear-gradient(180deg, var(--pm-gold2), var(--pm-gold)); display: grid; place-items: center; color: #2B1D00; box-shadow: 0 8px 20px rgba(224,161,0,.45); border: 4px solid #fff; cursor: pointer; }
+
+/* หัวหน้ามือถือแบบมีปุ่มกลับ (แบบ M2–M4) */
+.pm-mhead { background: linear-gradient(160deg, var(--pm-navy) 0%, #123A9C 75%, #1B4FC4 100%); color: #fff; border-radius: 0 0 22px 22px; position: relative; }
+.pm-mhead::after { content: ''; position: absolute; left: 24px; right: 24px; bottom: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--pm-gold2), transparent); }
+.pm-back { background: rgba(255,255,255,.16); border-radius: 999px; padding: 6px 12px 6px 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: #fff; border: 0; cursor: pointer; font-family: 'Kanit', sans-serif; }

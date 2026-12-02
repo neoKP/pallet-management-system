@@ -27,8 +27,10 @@ export const EXTERNAL_PARTNERS: Partner[] = [
   // หน้าซีโน่ (คุณเท็นยืนยัน 17 พ.ย. 69 ด้วยภาพแดชบอร์ด): ยอดระบบ แดง 500 / ฟ้า 427 = "ยอดที่นีโอสยามต้องคืนซีโน่"
   //   portalShowTotals + portalBalanceOnly = แสดงเฉพาะยอดที่ต้องคืน (ไม่แสดงรวมส่ง/คืน/อายุค้าง ซึ่งบวกลบไม่ตรงเพราะปรับยอดรายเดือน)
   //   portalOwedWhenPositive = ยอดเป็นบวกคือต้องคืน ตามที่ทีมอ่านบนแดชบอร์ด
-  { id: 'sino', name: 'บ. ซีโน-แปซิฟิค', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], rentalFee: 1.0, gracePeriod: 10, branchRestriction: { in: 'all', out: 'all' }, portalShowTotals: true, portalBalanceOnly: true, portalOwedWhenPositive: true },
-  { id: 'lamsoon', name: 'บ. ล่ำสูง', type: 'provider', allowedPallets: ['loscam_red'], branchRestriction: { in: ['sai3', 'hub_nw'], out: ['sai3', 'hub_nw'] } },
+  //   คืนซีโน่ได้ที่ NW · เชียงใหม่ · กำแพงเพชร · พิษณุโลก · แม่สอด (คุณเท็นตัดสิน 28 ต.ค. 69 · สาย 3 คืนไม่ได้ · EKP เลิกแล้ว)
+  { id: 'sino', name: 'บ. ซีโน-แปซิฟิค', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], rentalFee: 1.0, gracePeriod: 10, branchRestriction: { in: 'all', out: ['hub_nw', 'cm', 'kpp', 'plk', 'ms'] }, portalShowTotals: true, portalBalanceOnly: true, portalOwedWhenPositive: true },
+  // ล่ำสูง : รับเข้าเฉพาะสาย 3 · คืนได้ที่สาย 3 และ NW (ตรงกับฟอร์มเดิมและข้อมูลจริง 2 ธ.ค. 69 : รับเข้า 378 ครั้งที่สาย 3 เท่านั้น)
+  { id: 'lamsoon', name: 'บ. ล่ำสูง', type: 'provider', allowedPallets: ['loscam_red'], branchRestriction: { in: ['sai3'], out: ['sai3', 'hub_nw'] } },
   { id: 'ufc', name: 'บ. UFC', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], branchRestriction: { in: ['sai3'], out: ['sai3'] } },
   { id: 'loxley', name: 'บ. Loxley', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue', 'loscam_yellow'], branchRestriction: { in: ['sai3'], out: ['sai3'] } },
   { id: 'kopee', name: 'บ. โคพี่', type: 'provider', allowedPallets: ['loscam_red'], branchRestriction: { in: ['sai3'], out: ['sai3'] } },

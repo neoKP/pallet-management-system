@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Trash2, Calendar, FileText, Hash } from 'lucide-react';
-import { Transaction } from '../../types';
+import { Trash2, Pencil } from 'lucide-react';
+import { Transaction, PalletId } from '../../types';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import { PALLET_TYPES } from '../../constants';
 import { useStock } from '../../contexts/StockContext';
 import { summarizeScrapByPallet } from '../../utils/stockMutation';
@@ -76,164 +77,148 @@ const ScrappedReportTable: React.FC<ScrappedReportTableProps> = ({ transactions 
     const totalScrapped = scrappedTransactions.reduce((sum: number, tx: Transaction) => sum + getScrapQty(tx.noteExtended || ''), 0);
     const totalRevenue = scrappedTransactions.reduce((sum: number, tx: Transaction) => sum + (tx.scrapRevenue || 0), 0);
 
+    // ชนิดพาเลทที่ทิ้ง (แสดงผลอย่างเดียว)
+    const ScrapKinds: React.FC<{ tx: Transaction }> = ({ tx }) => {
+        // null = เอกสารเก่าที่ไม่ได้บันทึกชนิดพาเลทไว้ (ต่างจากอาเรย์ว่างที่แปลว่าไม่ได้ทิ้งอะไร)
+        const scrapBreakdown = summarizeScrapByPallet(tx);
+        if (scrapBreakdown === null) {
+            // เอกสารที่บันทึกก่อนระบบจะเก็บชนิดพาเลทที่ทิ้ง — เป็นข้อจำกัดของข้อมูลเดิม ไม่ใช่ระบบผิดพลาด
+            return <span className="pm-sub" style={{ fontSize: 13 }} title="เอกสารนี้บันทึกไว้ก่อนระบบจะเก็บชนิดพาเลทที่ทิ้ง จึงย้อนดูไม่ได้">ข้อมูลเดิม (ไม่ได้บันทึกชนิดไว้)</span>;
+        }
+        if (scrapBreakdown.length === 0) return <span className="pm-sub">—</span>;
+        return (
+            <span className="flex flex-wrap gap-x-3 gap-y-1">
+                {scrapBreakdown.map(s => (
+                    <span key={s.palletId} className="inline-flex items-center gap-1.5 text-[14px]">
+                        <i className="pm-dot" style={{ background: PALLET_DOT[s.palletId as PalletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                        {PALLET_SHORT[s.palletId as PalletId] || PALLET_TYPES.find(p => p.id === s.palletId)?.name || s.palletId}
+                        {scrapBreakdown.length > 1 && <b className="pm-num">× {s.qty}</b>}
+                    </span>
+                ))}
+            </span>
+        );
+    };
+
+    const revenueCell = (tx: Transaction) => editingId === tx.id ? (
+        <div className="flex items-center justify-end gap-2">
+            <input
+                type="number"
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                className="w-28 h-11 px-2.5 rounded-xl bg-white border-[1.5px] border-[#12A150] text-[15px] font-semibold outline-none pm-num"
+                placeholder="บาท"
+                autoFocus
+            />
+            <button onClick={() => handleSaveRevenue(tx)} className="pm-btn pm-btn-primary" style={{ minHeight: 44, padding: '6px 12px', fontSize: 14 }}>
+                บันทึก
+            </button>
+            <button onClick={() => setEditingId(null)} className="pm-btn pm-btn-ghost" style={{ minHeight: 44, padding: '6px 12px', fontSize: 14 }}>
+                ยกเลิก
+            </button>
+        </div>
+    ) : (
+        <div className="flex items-center justify-end gap-2">
+            {tx.scrapRevenue ? (
+                <span className="pm-pill pm-p-ok pm-num" style={{ fontWeight: 600 }}>{tx.scrapRevenue.toLocaleString()} บาท</span>
+            ) : (
+                <span className="pm-sub" style={{ fontSize: 13 }}>ยังไม่ได้ลงบันทึก</span>
+            )}
+            <button
+                onClick={() => {
+                    setEditingId(tx.id);
+                    setEditValue(tx.scrapRevenue?.toString() || '');
+                }}
+                className="w-11 h-11 md:w-9 md:h-9 rounded-xl grid place-items-center border transition-colors"
+                style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)', borderColor: '#D5E3FF' }}
+                title="แก้ไขรายได้"
+                aria-label="แก้ไขรายได้"
+            >
+                <Pencil size={15} />
+            </button>
+        </div>
+    );
+
+    const rows = scrappedTransactions.filter(tx => getScrapQty(tx.noteExtended || '') > 0);
+
     return (
-        <div className="glass p-6 rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-                <div>
-                    <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-                        <Trash2 className="text-red-500" size={24} />
-                        สรุปรายการ เสีย/ทิ้ง (Scrapped Report)
-                    </h2>
-                    <p className="text-sm text-slate-500 font-medium">รายการที่ถูกตัดสต๊อกออกจากระบบถาวรจากการซ่อม</p>
-                </div>
-                <div className="flex gap-4">
-                    <div className="bg-red-50 px-4 py-2 rounded-2xl border border-red-100 flex flex-col justify-center">
-                        <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider block">ยอดเสียสะสมรวม</span>
-                        <span className="text-xl font-black text-red-700">{totalScrapped.toLocaleString()} <span className="text-xs font-bold">ตัว</span></span>
+        <div className="pm-card overflow-hidden">
+            <div className="flex flex-col md:flex-row md:items-center gap-3" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'var(--pm-bad-soft)', color: 'var(--pm-bad)' }}>
+                        <Trash2 size={22} />
                     </div>
-                    <div className="bg-emerald-50 px-4 py-2 rounded-2xl border border-emerald-100 flex flex-col justify-center">
-                        <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">รายได้จากการขายซากรวม</span>
-                        <span className="text-xl font-black text-emerald-700">{totalRevenue.toLocaleString()} <span className="text-xs font-bold">บาท</span></span>
+                    <div className="min-w-0">
+                        <h3 className="pm-h leading-tight">สรุปรายการเสีย / ทิ้ง</h3>
+                        <p className="pm-sub" style={{ fontSize: 13 }}>รายการที่ตัดออกจากระบบถาวรจากการซ่อม</p>
+                    </div>
+                </div>
+                <div className="flex gap-2 md:ml-auto">
+                    <div className="flex-1 rounded-xl px-3 py-1.5" style={{ background: 'var(--pm-bad-soft)' }}>
+                        <div className="pm-sub" style={{ fontSize: 12 }}>เสียสะสมรวม</div>
+                        <b className="pm-num text-[18px]" style={{ color: 'var(--pm-bad)' }}>{totalScrapped.toLocaleString()}</b> <span className="pm-sub">ตัว</span>
+                    </div>
+                    <div className="flex-1 rounded-xl px-3 py-1.5" style={{ background: 'var(--pm-ok-soft)' }}>
+                        <div className="pm-sub" style={{ fontSize: 12 }}>รายได้ขายซากรวม</div>
+                        <b className="pm-num text-[18px]" style={{ color: 'var(--pm-ok)' }}>{totalRevenue.toLocaleString()}</b> <span className="pm-sub">บาท</span>
                     </div>
                 </div>
             </div>
 
-            <div className="overflow-x-auto -mx-6 sm:mx-0">
-                <table className="w-full text-left border-collapse">
-                    <thead>
-                        <tr className="bg-slate-50 border-y border-slate-100">
-                            <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-wider">
-                                <div className="flex items-center gap-1"><Calendar size={14} /> วันที่บันทึก</div>
-                            </th>
-                            <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-wider">
-                                <div className="flex items-center gap-1"><FileText size={14} /> เลขที่เอกสาร</div>
-                            </th>
-                            <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-wider">
-                                <div className="flex flex-col gap-0.5">
-                                    <span>ต้นทาง/ประเภท</span>
-                                    <span className="text-[9px] font-medium text-slate-400 normal-case tracking-normal">
-                                        เอกสารเดิมไม่ได้บันทึกชนิดพาเลทไว้ ใบใหม่จะแสดงครบ
-                                    </span>
+            {rows.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-12" style={{ color: 'var(--pm-muted)' }}>
+                    <Trash2 size={32} style={{ opacity: 0.3 }} />
+                    ไม่พบรายการเสีย / ทิ้งในระบบ
+                </div>
+            ) : (
+                <>
+                    {/* มือถือ : การ์ดรายใบ */}
+                    <div className="md:hidden">
+                        {rows.map(tx => (
+                            <div key={tx.id} className="pm-line" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                                <div className="flex items-center gap-2">
+                                    <b className="text-[15px]">{tx.docNo}</b>
+                                    <span className="ml-auto pm-pill pm-p-bad">ทิ้ง <b className="pm-num">{getScrapQty(tx.noteExtended || '').toLocaleString()}</b> ตัว</span>
                                 </div>
-                            </th>
-                            <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-wider text-right">
-                                <div className="flex items-center justify-end gap-1"><Hash size={14} /> จำนวนที่ทิ้ง</div>
-                            </th>
-                            <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-wider text-right">รายได้จากการขาย</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                        {scrappedTransactions.length > 0 ? (
-                            scrappedTransactions.map((tx: Transaction) => {
-                                const scrapQty = getScrapQty(tx.noteExtended || '');
-                                if (scrapQty === 0) return null;
+                                <div className="pm-sub" style={{ fontSize: 12 }}>{formatDate(tx.date)} · คลัง {tx.source}</div>
+                                <ScrapKinds tx={tx} />
+                                {revenueCell(tx)}
+                            </div>
+                        ))}
+                    </div>
 
-                                // null = เอกสารเก่าที่ไม่ได้บันทึกชนิดพาเลทไว้ (ต่างจากอาเรย์ว่างที่แปลว่าไม่ได้ทิ้งอะไร)
-                                const scrapBreakdown = summarizeScrapByPallet(tx);
-
-                                return (
-                                    <tr key={tx.id} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <span className="text-sm font-bold text-slate-700">{formatDate(tx.date)}</span>
+                    {/* จอใหญ่ : ตาราง */}
+                    <div className="hidden md:block overflow-x-auto">
+                        <table className="pm-table">
+                            <thead>
+                                <tr>
+                                    <th>วันที่บันทึก</th>
+                                    <th>เลขที่เอกสาร</th>
+                                    <th>
+                                        ชนิดพาเลท / คลัง
+                                        <div className="pm-sub" style={{ fontWeight: 400 }}>ใบเก่าไม่ได้บันทึกชนิดไว้ ใบใหม่แสดงครบ</div>
+                                    </th>
+                                    <th className="pm-r">จำนวนที่ทิ้ง</th>
+                                    <th className="pm-r">รายได้จากการขาย</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map(tx => (
+                                    <tr key={tx.id}>
+                                        <td className="whitespace-nowrap">{formatDate(tx.date)}</td>
+                                        <td className="whitespace-nowrap"><b>{tx.docNo}</b></td>
+                                        <td>
+                                            <ScrapKinds tx={tx} />
+                                            <div className="pm-sub">คลัง {tx.source}</div>
                                         </td>
-                                        <td className="px-6 py-4">
-                                            <span className="text-xs font-mono font-bold bg-slate-100 text-slate-600 px-2 py-1 rounded">
-                                                {tx.docNo}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="flex flex-col gap-0.5">
-                                                {scrapBreakdown === null ? (
-                                                    // เอกสารที่บันทึกก่อนระบบจะเก็บชนิดพาเลทที่ทิ้ง
-                                                    // แจ้งให้ชัดว่าเป็นข้อจำกัดของข้อมูลเดิม ไม่ใช่ระบบผิดพลาด
-                                                    <span
-                                                        className="text-sm font-medium text-slate-400 italic"
-                                                        title="เอกสารนี้บันทึกไว้ก่อนระบบจะเก็บชนิดพาเลทที่ทิ้ง จึงย้อนดูไม่ได้"
-                                                    >
-                                                        ข้อมูลเดิม (ไม่ได้บันทึกชนิดไว้)
-                                                    </span>
-                                                ) : scrapBreakdown.length === 0 ? (
-                                                    <span className="text-sm font-medium text-slate-400">—</span>
-                                                ) : (
-                                                    scrapBreakdown.map(s => (
-                                                        <span key={s.palletId} className="text-sm font-bold text-slate-800">
-                                                            {PALLET_TYPES.find(p => p.id === s.palletId)?.name || s.palletId}
-                                                            {scrapBreakdown.length > 1 && (
-                                                                <span className="text-slate-500 font-medium"> × {s.qty}</span>
-                                                            )}
-                                                        </span>
-                                                    ))
-                                                )}
-                                                <span className="text-[10px] text-slate-400 font-medium">คลัง: {tx.source}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <span className="text-lg font-black text-red-600">
-                                                {scrapQty.toLocaleString()}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            {editingId === tx.id ? (
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <input
-                                                        type="number"
-                                                        value={editValue}
-                                                        onChange={(e) => setEditValue(e.target.value)}
-                                                        className="w-24 px-2 py-1 text-xs font-bold border border-emerald-300 rounded focus:ring-2 focus:ring-emerald-500/20 outline-none"
-                                                        placeholder="ราคา"
-                                                        autoFocus
-                                                    />
-                                                    <button
-                                                        onClick={() => handleSaveRevenue(tx)}
-                                                        className="p-1 px-2 bg-emerald-600 text-white text-[10px] font-bold rounded hover:bg-emerald-700 transition-colors"
-                                                    >
-                                                        บันทึก
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setEditingId(null)}
-                                                        className="p-1 px-2 bg-slate-200 text-slate-600 text-[10px] font-bold rounded hover:bg-slate-300 transition-colors"
-                                                    >
-                                                        ยกเลิก
-                                                    </button>
-                                                </div>
-                                            ) : (
-                                                <div className="flex items-center justify-end gap-2">
-                                                    {tx.scrapRevenue ? (
-                                                        <span className="text-sm font-black text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">
-                                                            ฿{tx.scrapRevenue.toLocaleString()}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-xs font-bold text-slate-400 italic">ยังไม่ได้ลงบันทึก</span>
-                                                    )}
-                                                    <button
-                                                        onClick={() => {
-                                                            setEditingId(tx.id);
-                                                            setEditValue(tx.scrapRevenue?.toString() || '');
-                                                        }}
-                                                        className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all"
-                                                        title="แก้ไขรายได้"
-                                                    >
-                                                        <Hash size={14} />
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </td>
+                                        <td className="pm-r"><b className="pm-num text-[17px]" style={{ color: 'var(--pm-bad)' }}>{getScrapQty(tx.noteExtended || '').toLocaleString()}</b></td>
+                                        <td className="pm-r">{revenueCell(tx)}</td>
                                     </tr>
-                                );
-                            })
-                        ) : (
-                            <tr>
-                                <td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">
-                                    <div className="flex flex-col items-center gap-2">
-                                        <Trash2 size={32} className="opacity-20" />
-                                        ไม่พบรายการเสีย/ทิ้งในระบบ
-                                    </div>
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </>
+            )}
         </div>
     );
 };

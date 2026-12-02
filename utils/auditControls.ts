@@ -202,7 +202,7 @@ export const buildCutoffSnapshot = (
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
     const pending: CutoffPendingRow[] = all
-        .filter(t => t.status === 'PENDING')
+        .filter(t => t.status === 'PENDING' && !t.difKind) // ส่วนขาดรอตรวจสอบไม่ใช่ของระหว่างทาง
         .map(tx => ({
             tx,
             daysPending: Math.max(0, Math.floor((cutoffMs - new Date(tx.date).getTime()) / 86400000)),

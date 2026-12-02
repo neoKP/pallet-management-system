@@ -6,7 +6,7 @@ import Swal from 'sweetalert2';
 export const useQRScanner = (
     currentUser: User | null,
     transactions: Transaction[],
-    confirmTransactionsBatch: (results: Transaction[]) => void,
+    confirmTransactionsBatch: (results: Transaction[]) => Promise<void>,
     setActiveTab: (tab: any) => void
 ) => {
     const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -18,11 +18,14 @@ export const useQRScanner = (
 
         if (docNo && currentUser) {
             // Find transactions for this docNo that are PENDING and for the current branch
-            const pendingTxs = transactions.filter(t =>
-                t.docNo === docNo &&
-                t.status === 'PENDING' &&
-                t.dest === currentUser.branchId
+            const firstPending = transactions.find(t =>
+                t.docNo === docNo && t.status === 'PENDING' && t.dest === currentUser.branchId
             );
+            // ทั้งใบ = เลขเดียวกัน + เวลาสร้าง / ต้นทางเดียวกัน (กันเลขซ้ำของใบเก่า)
+            const pendingTxs = firstPending ? transactions.filter(t =>
+                t.docNo === docNo && t.status === 'PENDING' && t.dest === currentUser.branchId
+                && t.date === firstPending.date && t.source === firstPending.source
+            ) : [];
 
             if (pendingTxs.length > 0) {
                 // Clear param from URL and state
@@ -40,14 +43,27 @@ export const useQRScanner = (
                         `<div class="text-left bg-slate-50 p-4 rounded-xl border border-slate-100 font-bold text-slate-700 whitespace-pre-line">${itemsDescription}</div>`,
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonColor: '#2563eb',
+                    confirmButtonColor: '#0A4FE0',
                     cancelButtonColor: '#64748b',
-                    confirmButtonText: 'ยืนยันการรับของทั้งหมด',
+                    confirmButtonText: 'รับครบตามนี้',
+                    denyButtonText: 'จำนวนไม่ตรง',
+                    showDenyButton: true,
                     cancelButtonText: 'ยังไม่ได้รับ',
-                    reverseButtons: true
-                }).then((result: any) => {
-                    if (result.isConfirmed) {
-                        confirmTransactionsBatch(pendingTxs);
+                    reverseButtons: true,
+                    // ปุ่มยืนยันไม่ถูกเลือกไว้ก่อน : Enter ของเครื่องสแกนจะไม่กดรับแทนคน
+                    focusConfirm: false,
+                    focusCancel: true,
+                }).then(async (result: any) => {
+                    if (result.isDenied) {
+                        // นับได้ไม่ตรง → ไปหน้ารับเพื่อใส่จำนวนจริง (ส่วนต่างไป "รอตรวจสอบ")
+                        setActiveTab('movement');
+                        Swal.fire('ใส่จำนวนที่รับจริง', `กดปุ่ม "ยืนยันรับ" ของเอกสาร ${docNo} ในรายการรอรับ แล้วแก้จำนวน`, 'info');
+                        return;
+                    }
+                    if (!result.isConfirmed) return;
+                    try {
+                        // รอผลบันทึกจริงก่อนแจ้งสำเร็จ (เดิมขึ้น "สำเร็จ" ทันทีโดยไม่รอ)
+                        await confirmTransactionsBatch(pendingTxs);
                         Swal.fire({
                             title: 'สำเร็จ!',
                             text: 'บันทึกการรับพาเลทเรียบร้อยแล้ว',
@@ -56,6 +72,8 @@ export const useQRScanner = (
                             showConfirmButton: false
                         });
                         setActiveTab('dashboard');
+                    } catch (error: any) {
+                        Swal.fire({ icon: 'error', title: 'รับของไม่สำเร็จ', text: error?.message || 'กรุณาลองใหม่อีกครั้ง' });
                     }
                 });
             } else if (transactions.length > 0) {

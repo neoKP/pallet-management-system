@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useRef } from 'react';
 import {
     Clock,
     Truck,
@@ -14,6 +14,7 @@ import DocumentPreviewModal from '../movements/DocumentPreviewModal';
 import { handleExportToExcel } from '../../utils/excelExport';
 import { exportTransactionDocToPDF } from '../../utils/exportUtils';
 import StockAdjustmentModal from '../dashboard/StockAdjustmentModal';
+import { askCancelReason } from '../../hooks/useMovementLogic';
 // @ts-ignore
 import Swal from 'sweetalert2';
 
@@ -35,6 +36,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
 
     // Adjustment Modal State
     const [isAdjModalOpen, setIsAdjModalOpen] = useState(false);
+    const adjOpenStock = useRef<typeof stock | null>(null);
 
     const displayTransactions = useMemo(() => {
         let filtered = [...transactions];
@@ -74,22 +76,14 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
 
     const handleDelete = (txId: number) => {
         if (Swal) {
-            Swal.fire({
-                title: 'ยืนยันการยกเลิกเอกสาร?',
-                text: "พาเลททุกชนิดในเอกสารนี้จะถูกยกเลิกพร้อมกันทั้งหมด",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'ยืนยันยกเลิกเอกสาร',
-                cancelButtonText: 'ไม่ยกเลิก'
-            }).then(async (result: any) => {
-                if (!result.isConfirmed) return;
+            const docNo = displayTransactions.find(t => t.id === txId)?.docNo || '';
+            askCancelReason(docNo).then(async (reason) => {
+                if (!reason) return;
 
                 try {
                     // ต้องรอผลจริงก่อนแจ้งสำเร็จ เพราะการยกเลิกอาจถูกปฏิเสธได้
-                    // (เอกสารซ่อมรุ่นเก่า หรือยกเลิกแล้วสต็อกจะติดลบ)
-                    await deleteTransaction(txId);
+                    // (เอกสารซ่อมรุ่นเก่า / ยกเลิกแล้วสต็อกจะติดลบ / ไม่มีสิทธิ์)
+                    await deleteTransaction(txId, reason);
                     Swal.fire(
                         'ยกเลิกสำเร็จ!',
                         'เอกสารและรายการพาเลททั้งหมดถูกยกเลิกแล้ว',
@@ -112,7 +106,8 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
     const handleAdjustmentSubmit = async (data: { type: 'IN' | 'OUT' | 'ABSOLUTE'; branchId: string; palletId: PalletId; qty: number; note: string; referenceDocNo: string }) => {
         try {
             // Calculate the target stock value based on adjustment type
-            const currentQty = stock[data.branchId as BranchId]?.[data.palletId] || 0;
+            // ยอดตอนเปิดหน้าต่าง (ไม่ใช่ตอนกด) — ถ้ามีการเคลื่อนไหวระหว่างกรอก ระบบจะหยุดให้ตรวจใหม่
+            const currentQty = (adjOpenStock.current || stock)[data.branchId as BranchId]?.[data.palletId] || 0;
             let finalQty: number;
 
             if (data.type === 'ABSOLUTE') {
@@ -128,6 +123,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
                 targetId: data.branchId,
                 palletId: data.palletId,
                 newQty: finalQty,
+                expectedQty: currentQty,
                 reason: `[${data.type}] ${data.note}`,
                 userName: currentUser?.name || 'Unknown',
                 referenceDocNo: data.referenceDocNo
@@ -153,7 +149,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
     };
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="pm-page space-y-4 md:space-y-6 animate-in fade-in duration-500">
             <StockAdjustmentModal
                 isOpen={isAdjModalOpen}
                 onClose={() => setIsAdjModalOpen(false)}
@@ -163,13 +159,13 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
                 transactions={transactions}
             />
 
-            <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                    <Clock size={24} />
+            <div className="hidden md:flex items-center gap-3 mb-1">
+                <div className="w-11 h-11 rounded-xl grid place-items-center bg-[#EAF1FF] text-[#0A4FE0]">
+                    <Clock size={22} />
                 </div>
                 <div>
-                    <h2 className="text-2xl font-black text-slate-800">Inventory Logs</h2>
-                    <p className="text-sm text-slate-500 font-bold uppercase tracking-widest">ประวัติการเคลื่อนย้ายและรายการระหว่างทาง</p>
+                    <h2 className="text-[22px] font-semibold text-[#0B1F5E] leading-tight">เอกสาร / ประวัติ</h2>
+                    <p className="text-sm text-[#5B6785]">ใบระหว่างทาง และประวัติการเคลื่อนย้ายทั้งหมด</p>
                 </div>
             </div>
 
@@ -186,7 +182,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ transactions, selectedBranch, c
                 onPrintDoc={handlePrintDoc}
                 onDelete={handleDelete}
                 onExport={handleExport}
-                onOpenAdjModal={() => setIsAdjModalOpen(true)}
+                onOpenAdjModal={() => { adjOpenStock.current = stock; setIsAdjModalOpen(true); }}
             />
 
             {timelineTxs && (

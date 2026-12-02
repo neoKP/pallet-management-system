@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Truck, MapPin, Clock, Package, ArrowRight, ChevronDown, ChevronUp, AlertCircle, Check } from 'lucide-react';
-import { Transaction, BranchId } from '../../types';
+import { Transaction, BranchId, PalletId } from '../../types';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import { BRANCHES, PALLET_TYPES, EXTERNAL_PARTNERS } from '../../constants';
 
 interface InTransitTableProps {
@@ -121,61 +122,81 @@ const InTransitTable: React.FC<InTransitTableProps> = ({ transactions, selectedB
 
     if (inTransitGroups.length === 0) {
         return (
-            <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-3xl shadow-sm border border-slate-200 p-8">
-                <div className="flex flex-col items-center justify-center text-center gap-4">
-                    <div className="p-4 bg-emerald-100 rounded-full">
-                        <Check className="w-8 h-8 text-emerald-600" />
+            <div className="pm-card" style={{ padding: 20 }}>
+                <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: 'var(--pm-ok-soft)', color: 'var(--pm-ok)' }}>
+                        <Check className="w-6 h-6" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-bold text-slate-700">ไม่มีพาเลทระหว่างทาง</h3>
-                        <p className="text-sm text-slate-500 mt-1">พาเลททั้งหมดถึงปลายทางแล้ว</p>
+                        <h3 className="pm-h">ไม่มีพาเลทระหว่างทาง</h3>
+                        <p className="pm-sub" style={{ fontSize: 13 }}>ใบโอนทั้งหมดปลายทางกดรับแล้ว</p>
                     </div>
                 </div>
             </div>
         );
     }
 
+    const PalletChips: React.FC<{ g: GroupedInTransit }> = ({ g }) => (
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
+            {g.items.map((item, idx) => (
+                <span key={idx} className="inline-flex items-center gap-1.5">
+                    <i className="pm-dot" style={{ background: PALLET_DOT[item.palletId as PalletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                    {PALLET_SHORT[item.palletId as PalletId] || item.palletName} <b className="pm-num">{item.qty}</b>
+                </span>
+            ))}
+        </div>
+    );
+
     return (
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-bottom-4">
-            {/* Header */}
-            <div className="p-5 border-b border-slate-100 bg-gradient-to-r from-amber-50 to-orange-50">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-xl shadow-lg shadow-orange-500/25">
-                            <Truck size={22} />
-                        </div>
-                        <div>
-                            <h3 className="text-lg font-black text-slate-800 flex items-center gap-2">
-                                ระหว่างทาง (In-Transit)
-                                <span className="px-2.5 py-1 bg-amber-500 text-white text-xs font-black rounded-full animate-pulse">
-                                    {inTransitGroups.length} รายการ
-                                </span>
-                            </h3>
-                            <p className="text-sm text-slate-500">พาเลทที่กำลังโอนย้ายและรอรับที่ปลายทาง</p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm rounded-xl border border-amber-200">
-                        <Package className="w-5 h-5 text-amber-600" />
-                        <span className="text-2xl font-black text-amber-600">{totalInTransit.toLocaleString()}</span>
-                        <span className="text-sm font-bold text-amber-500">ชิ้น</span>
-                    </div>
+        <div className="pm-card overflow-hidden animate-in fade-in">
+            {/* หัวการ์ด */}
+            <div className="flex items-center gap-3 flex-wrap" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'var(--pm-warn-soft)', color: 'var(--pm-warn)' }}>
+                    <Truck size={22} />
+                </div>
+                <div className="min-w-0">
+                    <h3 className="pm-h flex items-center gap-2">ระหว่างทาง <span className="pm-pill pm-p-warn">{inTransitGroups.length} ใบ</span></h3>
+                    <p className="pm-sub" style={{ fontSize: 13 }}>ใบโอนระหว่างสาขาที่ปลายทางยังไม่กดรับ</p>
+                </div>
+                <div className="ml-auto flex items-baseline gap-1.5 rounded-xl px-3 py-1.5" style={{ background: 'var(--pm-warn-soft)' }}>
+                    <span className="pm-num" style={{ fontSize: 22, fontWeight: 700, color: 'var(--pm-warn)' }}>{totalInTransit.toLocaleString()}</span>
+                    <span className="pm-sub" style={{ fontSize: 13 }}>ตัว</span>
                 </div>
             </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="bg-slate-50 border-b border-slate-100">
-                        <tr className="text-slate-500 font-bold">
-                            <th className="p-4 text-left">เลขเอกสาร</th>
-                            <th className="p-4 text-left">ต้นทาง → ปลายทาง</th>
-                            <th className="p-4 text-left">รถ / พนักงานขับ</th>
-                            <th className="p-4 text-center">จำนวน</th>
-                            <th className="p-4 text-center">ระยะเวลา</th>
-                            <th className="p-4 text-center">รายละเอียด</th>
+            {/* มือถือ : การ์ดรายใบ */}
+            <div className="md:hidden">
+                {inTransitGroups.map(group => {
+                    const { date, time } = formatDate(group.date);
+                    const isLongWait = new Date().getTime() - new Date(group.date).getTime() > 24 * 60 * 60 * 1000;
+                    return (
+                        <div key={group.docNo} className="pm-line" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 4, background: isLongWait ? 'var(--pm-bad-soft)' : undefined }}>
+                            <div className="flex items-center gap-2 w-full">
+                                <b className="text-[15px]">{group.docNo}</b>
+                                <span className={`ml-auto pm-pill ${isLongWait ? 'pm-p-bad' : 'pm-p-warn'}`}>{isLongWait ? `ค้าง ${getTimeSince(group.date)}` : getTimeSince(group.date)}</span>
+                            </div>
+                            <div className="pm-sub" style={{ fontSize: 13 }}>{group.sourceName} → {group.destName}</div>
+                            <div className="pm-sub" style={{ fontSize: 12 }}>{date} {time} น.{group.carRegistration ? ` · ${group.carRegistration}` : ''}{group.driverName ? ` · ${group.driverName}` : ''}</div>
+                            <PalletChips g={group} />
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* จอใหญ่ : ตาราง */}
+            <div className="hidden md:block overflow-x-auto">
+                <table className="pm-table">
+                    <thead>
+                        <tr>
+                            <th>เลขเอกสาร</th>
+                            <th>ต้นทาง → ปลายทาง</th>
+                            <th>รถ / คนขับ</th>
+                            <th style={{ textAlign: 'center' }}>จำนวน</th>
+                            <th style={{ textAlign: 'center' }}>ระยะเวลา</th>
+                            <th style={{ textAlign: 'center' }}>รายการ</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-50">
+                    <tbody>
                         {inTransitGroups.map((group) => {
                             const isExpanded = expandedDocNo === group.docNo;
                             const { date, time } = formatDate(group.date);
@@ -184,106 +205,46 @@ const InTransitTable: React.FC<InTransitTableProps> = ({ transactions, selectedB
 
                             return (
                                 <React.Fragment key={group.docNo}>
-                                    <tr className={`transition-all hover:bg-amber-50/30 ${isLongWait ? 'bg-red-50/50' : ''}`}>
-                                        <td className="p-4">
-                                            <div className="flex flex-col gap-1">
-                                                <span className="font-mono font-bold text-blue-600">{group.docNo}</span>
-                                                <span className="text-[10px] text-slate-400">{date} • {time}</span>
-                                            </div>
+                                    <tr style={isLongWait ? { background: '#FFF8F7' } : undefined}>
+                                        <td>
+                                            <b>{group.docNo}</b>
+                                            <div className="pm-sub">{date} {time} น.</div>
                                         </td>
-                                        <td className="p-4">
-                                            <div className="flex items-center gap-2">
-                                                <div className="flex flex-col items-center">
-                                                    <MapPin className="w-4 h-4 text-emerald-500" />
-                                                    <div className="w-0.5 h-4 bg-gradient-to-b from-emerald-500 to-amber-500"></div>
-                                                    <MapPin className="w-4 h-4 text-amber-500" />
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <span className="font-bold text-slate-700 text-xs">{group.sourceName}</span>
-                                                    <span className="font-bold text-amber-600 text-xs flex items-center gap-1">
-                                                        <ArrowRight className="w-3 h-3" />
-                                                        {group.destName}
-                                                    </span>
-                                                </div>
-                                            </div>
+                                        <td>
+                                            <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4" style={{ color: 'var(--pm-ok)' }} />{group.sourceName}</span>
+                                            <div className="inline-flex items-center gap-1.5" style={{ color: 'var(--pm-warn)' }}><ArrowRight className="w-3.5 h-3.5" />{group.destName}</div>
                                         </td>
-                                        <td className="p-4">
-                                            <div className="flex flex-col gap-0.5">
-                                                {group.carRegistration && (
-                                                    <span className="font-bold text-slate-700">{group.carRegistration}</span>
-                                                )}
-                                                {group.driverName && (
-                                                    <span className="text-xs text-slate-500">{group.driverName}</span>
-                                                )}
-                                                {!group.carRegistration && !group.driverName && (
-                                                    <span className="text-slate-400 text-xs">-</span>
-                                                )}
-                                            </div>
+                                        <td>
+                                            {group.carRegistration && <b>{group.carRegistration}</b>}
+                                            {group.driverName && <div className="pm-sub">{group.driverName}</div>}
+                                            {!group.carRegistration && !group.driverName && <span className="pm-sub">-</span>}
                                         </td>
-                                        <td className="p-4 text-center">
-                                            <div className="inline-flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-amber-100 to-orange-100 rounded-full">
-                                                <Package className="w-4 h-4 text-amber-600" />
-                                                <span className="font-black text-amber-700">{group.totalQty}</span>
-                                            </div>
+                                        <td style={{ textAlign: 'center' }}>
+                                            <span className="pm-pill pm-p-warn"><Package className="w-4 h-4" /> <b className="pm-num">{group.totalQty}</b></span>
                                         </td>
-                                        <td className="p-4 text-center">
-                                            <div className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full ${isLongWait
-                                                ? 'bg-red-100 text-red-700'
-                                                : 'bg-slate-100 text-slate-600'
-                                                }`}>
+                                        <td style={{ textAlign: 'center' }}>
+                                            <span className={`pm-pill ${isLongWait ? 'pm-p-bad' : 'pm-p-blue'}`}>
                                                 {isLongWait && <AlertCircle className="w-3.5 h-3.5" />}
                                                 <Clock className="w-3.5 h-3.5" />
-                                                <span className="font-bold text-xs">{timeSince}</span>
-                                            </div>
+                                                {timeSince}
+                                            </span>
                                         </td>
-                                        <td className="p-4 text-center">
+                                        <td style={{ textAlign: 'center' }}>
                                             <button
                                                 onClick={() => toggleExpand(group.docNo)}
-                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border transition-all ${isExpanded
-                                                    ? 'bg-blue-50 border-blue-200 text-blue-600'
-                                                    : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
-                                                    }`}
+                                                className="pm-btn pm-btn-ghost"
+                                                style={{ minHeight: 36, padding: '4px 12px', fontSize: 13 }}
                                             >
-                                                {isExpanded ? (
-                                                    <>
-                                                        <ChevronUp className="w-4 h-4" />
-                                                        <span className="text-xs font-bold">ซ่อน</span>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <ChevronDown className="w-4 h-4" />
-                                                        <span className="text-xs font-bold">ดู ({group.items.length})</span>
-                                                    </>
-                                                )}
+                                                {isExpanded ? <><ChevronUp className="w-4 h-4" /> ซ่อน</> : <><ChevronDown className="w-4 h-4" /> ดู ({group.items.length})</>}
                                             </button>
                                         </td>
                                     </tr>
 
-                                    {/* Expanded Details Row */}
+                                    {/* รายละเอียดพาเลท */}
                                     {isExpanded && (
-                                        <tr className="bg-gradient-to-r from-blue-50/50 to-indigo-50/50">
-                                            <td colSpan={6} className="p-4">
-                                                <div className="pl-4 border-l-4 border-blue-400">
-                                                    <div className="text-xs font-bold text-slate-500 mb-3">รายละเอียดพาเลท</div>
-                                                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                                                        {group.items.map((item, idx) => (
-                                                            <div
-                                                                key={idx}
-                                                                className="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-100 shadow-sm"
-                                                            >
-                                                                <div className="p-2 bg-amber-100 rounded-lg">
-                                                                    <Package className="w-4 h-4 text-amber-600" />
-                                                                </div>
-                                                                <div>
-                                                                    <div className="font-bold text-slate-800">{item.palletName}</div>
-                                                                    <div className="text-xs text-slate-500">
-                                                                        จำนวน: <span className="font-black text-amber-600">{item.qty}</span> ชิ้น
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
+                                        <tr style={{ background: '#F8FAFE' }}>
+                                            <td colSpan={6}>
+                                                <PalletChips g={group} />
                                             </td>
                                         </tr>
                                     )}
@@ -294,23 +255,11 @@ const InTransitTable: React.FC<InTransitTableProps> = ({ transactions, selectedB
                 </table>
             </div>
 
-            {/* Footer Summary */}
-            <div className="p-4 border-t border-slate-100 bg-gradient-to-r from-slate-50 to-slate-100">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <div className="w-3 h-3 rounded-full bg-amber-500"></div>
-                            <span>กำลังขนส่ง</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                            <span>รอนานกว่า 24 ชม.</span>
-                        </div>
-                    </div>
-                    <div className="text-xs font-bold text-slate-400">
-                        อัพเดทล่าสุด: {new Date().toLocaleTimeString('th-TH')}
-                    </div>
-                </div>
+            {/* คำอธิบายสี */}
+            <div className="flex items-center gap-4 flex-wrap pm-sub" style={{ padding: '10px 16px', borderTop: '1px solid var(--pm-line)', fontSize: 12 }}>
+                <span className="inline-flex items-center gap-1.5"><i className="pm-dot" style={{ background: 'var(--pm-warn)', width: 10, height: 10, borderRadius: 99 }} /> กำลังขนส่ง</span>
+                <span className="inline-flex items-center gap-1.5"><i className="pm-dot" style={{ background: 'var(--pm-bad)', width: 10, height: 10, borderRadius: 99 }} /> รอนานกว่า 24 ชม.</span>
+                <span className="ml-auto">อัปเดต {new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.</span>
             </div>
         </div>
     );

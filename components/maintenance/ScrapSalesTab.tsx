@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Trash2, TrendingUp, Package, History, ShoppingCart, XCircle, DollarSign } from 'lucide-react';
 import { Transaction, Stock, PalletId } from '../../types';
 import { PALLET_TYPES } from '../../constants';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import ScrappedReportTable from './ScrappedReportTable';
 // @ts-ignore
 import Swal from 'sweetalert2';
@@ -106,85 +107,81 @@ const ScrapSalesTab: React.FC<ScrapSalesTabProps> = ({ transactions, stock, proc
     };
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Header / Summary Metrics */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="glass p-6 rounded-3xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition-all">
-                    <div className="flex items-center gap-4 mb-2">
-                        <div className="p-3 bg-red-50 rounded-2xl text-red-600">
-                            <Trash2 size={24} />
-                        </div>
-                        <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">พาเลทเสียสะสม</p>
-                            <h3 className="text-2xl font-black text-slate-900">{metrics.totalScrapped.toLocaleString()} <span className="text-sm font-bold">ตัว</span></h3>
-                        </div>
+        <div className="pm-page space-y-4 animate-in fade-in duration-500">
+            <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' }}>
+                    <ShoppingCart size={22} />
+                </div>
+                <div>
+                    <h2 className="text-[20px] md:text-[22px] font-semibold leading-tight" style={{ color: 'var(--pm-navy)' }}>ขายซาก / ทิ้งพาเลท</h2>
+                    <p className="pm-sub" style={{ fontSize: 13 }}>พาเลทที่ซ่อมไม่ได้ รอขายซากหรือทิ้ง และรายได้ที่บันทึกไว้</p>
+                </div>
+            </div>
+
+            {/* ตัวเลขสรุป */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="pm-tile pm-bad" style={{ cursor: 'default' }}>
+                    <Trash2 size={22} color="var(--pm-bad)" />
+                    <div className="min-w-0">
+                        <div className="pm-l">พาเลทเสียสะสม</div>
+                        <div className="pm-v pm-num" style={{ color: 'var(--pm-bad)' }}>{metrics.totalScrapped.toLocaleString()}</div>
+                        <div className="pm-sub">ตัว</div>
                     </div>
                 </div>
 
-                <div className="glass p-6 rounded-3xl border border-orange-200 bg-orange-50/30 shadow-sm hover:shadow-md transition-all border-dashed">
-                    <div className="flex items-center gap-4 mb-2">
-                        <div className="p-3 bg-orange-100 rounded-2xl text-orange-600">
-                            <Package size={24} />
-                        </div>
-                        <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">สต๊อกรอขายซาก</p>
-                            <h3 className="text-2xl font-black text-orange-600">{metrics.waitingForSale.toLocaleString()} <span className="text-sm font-bold">ตัว</span></h3>
-                        </div>
+                <div className="pm-tile pm-warn" style={{ cursor: 'default' }}>
+                    <Package size={22} color="var(--pm-warn)" />
+                    <div className="min-w-0">
+                        <div className="pm-l">รอขายซาก</div>
+                        <div className="pm-v pm-num" style={{ color: 'var(--pm-warn)' }}>{metrics.waitingForSale.toLocaleString()}</div>
+                        <div className="pm-sub">ตัว</div>
+                        {scrapItems.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1">
+                                {scrapItems.map(p => (
+                                    <span key={p.id} className="inline-flex items-center gap-1 text-[12px]">
+                                        <i className="pm-dot" style={{ background: PALLET_DOT[p.id as PalletId] || '#667085', width: 8, height: 8, borderRadius: 2 }} />
+                                        {PALLET_SHORT[p.id as PalletId] || p.name} <b className="pm-num">{(scrapStock[p.id] || 0).toLocaleString()}</b>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                     </div>
-                    {scrapItems.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                            {scrapItems.map(p => (
-                                <span key={p.id} className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">
-                                    {p.name}: {(scrapStock[p.id] || 0).toLocaleString()}
-                                </span>
-                            ))}
-                        </div>
-                    )}
                 </div>
 
-                <div className="glass p-6 rounded-3xl border border-blue-200 bg-blue-50/30 shadow-sm hover:shadow-md transition-all">
-                    <div className="flex items-center gap-4 mb-2">
-                        <div className="p-3 bg-blue-100 rounded-2xl text-blue-600">
-                            <History size={24} />
-                        </div>
-                        <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">ขายซากไปแล้ว</p>
-                            <h3 className="text-2xl font-black text-blue-600">{metrics.soldQty.toLocaleString()} <span className="text-sm font-bold">ตัว</span></h3>
-                        </div>
+                <div className="pm-tile" style={{ cursor: 'default' }}>
+                    <History size={22} color="var(--pm-blue)" />
+                    <div className="min-w-0">
+                        <div className="pm-l">ขายซากไปแล้ว</div>
+                        <div className="pm-v pm-num" style={{ color: 'var(--pm-blue)' }}>{metrics.soldQty.toLocaleString()}</div>
+                        <div className="pm-sub">ตัว{metrics.discardedQty > 0 ? ` · ทิ้ง ${metrics.discardedQty.toLocaleString()} ตัว` : ''}</div>
                     </div>
-                    {metrics.discardedQty > 0 && (
-                        <p className="text-[10px] text-slate-400 font-bold mt-1">ทิ้ง/เสีย: {metrics.discardedQty.toLocaleString()} ตัว</p>
-                    )}
                 </div>
 
-                <div className="glass p-6 rounded-3xl border border-emerald-200 bg-emerald-50 shadow-sm hover:shadow-md transition-all">
-                    <div className="flex items-center gap-4 mb-2">
-                        <div className="p-3 bg-emerald-100 rounded-2xl text-emerald-600">
-                            <TrendingUp size={24} />
-                        </div>
-                        <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">รายได้รวมจากการขาย</p>
-                            <h3 className="text-2xl font-black text-emerald-600">฿{metrics.totalRevenue.toLocaleString()}</h3>
-                        </div>
+                <div className="pm-tile pm-ok" style={{ cursor: 'default' }}>
+                    <TrendingUp size={22} color="var(--pm-ok)" />
+                    <div className="min-w-0">
+                        <div className="pm-l">รายได้รวมจากการขาย</div>
+                        <div className="pm-v pm-num" style={{ color: 'var(--pm-ok)' }}>{metrics.totalRevenue.toLocaleString()}</div>
+                        <div className="pm-sub">บาท</div>
                     </div>
                 </div>
             </div>
 
-            {/* Scrap Action Form */}
+            {/* จัดการคลังซาก */}
             {totalScrapStock > 0 && (
-                <div className="glass p-6 rounded-3xl border border-slate-200 bg-white shadow-sm">
-                    <h2 className="text-lg font-black text-slate-900 mb-4 flex items-center gap-2">
-                        <ShoppingCart className="text-orange-500" size={22} />
+                <div className="pm-card" style={{ padding: 18 }}>
+                    <h3 className="pm-h mb-3 flex items-center gap-2">
+                        <ShoppingCart size={20} style={{ color: 'var(--pm-warn)' }} />
                         จัดการคลังซาก
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
                         <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">ประเภทพาเลท</label>
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ชนิดพาเลท</label>
                             <select
                                 title="เลือกประเภทพาเลท"
                                 value={actionPalletId}
                                 onChange={(e) => setActionPalletId(e.target.value as PalletId)}
-                                className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 font-bold text-sm focus:ring-2 focus:ring-blue-500/20 outline-none"
+                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors"
                             >
                                 {scrapItems.map(p => (
                                     <option key={p.id} value={p.id}>{p.name} ({(scrapStock[p.id] || 0)} ตัว)</option>
@@ -192,26 +189,26 @@ const ScrapSalesTab: React.FC<ScrapSalesTabProps> = ({ transactions, stock, proc
                             </select>
                         </div>
                         <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">จำนวน (ตัว)</label>
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">จำนวน (ตัว)</label>
                             <input
                                 type="number" value={actionQty} onChange={(e) => setActionQty(e.target.value)}
-                                className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 font-bold text-sm focus:ring-2 focus:ring-blue-500/20 outline-none"
+                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors"
                                 placeholder="จำนวน" min="1" max={scrapStock[actionPalletId] || 0}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">ราคาขาย (บาท)</label>
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ราคาขาย (บาท)</label>
                             <input
                                 type="number" value={actionRevenue} onChange={(e) => setActionRevenue(e.target.value)}
-                                className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 font-bold text-sm focus:ring-2 focus:ring-blue-500/20 outline-none"
+                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors"
                                 placeholder="0 = ทิ้ง" min="0"
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">หมายเหตุ</label>
+                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">หมายเหตุ</label>
                             <input
                                 type="text" value={actionNote} onChange={(e) => setActionNote(e.target.value)}
-                                className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 font-bold text-sm focus:ring-2 focus:ring-blue-500/20 outline-none"
+                                className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors"
                                 placeholder="(ไม่บังคับ)"
                             />
                         </div>
@@ -219,13 +216,13 @@ const ScrapSalesTab: React.FC<ScrapSalesTabProps> = ({ transactions, stock, proc
                     <div className="flex gap-3">
                         <button
                             onClick={handleSale} disabled={isProcessing}
-                            className="flex-1 flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl transition-colors disabled:opacity-50"
+                            className="pm-btn pm-btn-primary flex-1"
                         >
                             <DollarSign size={18} /> ขายซาก
                         </button>
                         <button
                             onClick={handleDiscard} disabled={isProcessing}
-                            className="flex-1 flex items-center justify-center gap-2 py-3 bg-red-600 hover:bg-red-700 text-white font-black rounded-2xl transition-colors disabled:opacity-50"
+                            className="pm-btn pm-btn-danger flex-1"
                         >
                             <XCircle size={18} /> ทิ้ง / เสีย
                         </button>
@@ -233,7 +230,7 @@ const ScrapSalesTab: React.FC<ScrapSalesTabProps> = ({ transactions, stock, proc
                 </div>
             )}
 
-            {/* Detailed Table */}
+            {/* ตารางรายละเอียด */}
             <ScrappedReportTable transactions={transactions} />
         </div>
     );

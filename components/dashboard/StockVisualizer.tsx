@@ -1,6 +1,7 @@
 import React from 'react';
 import { BarChart3 } from 'lucide-react';
 import { PALLET_TYPES } from '../../constants';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 
 interface StockBarProps {
     width: number;
@@ -19,7 +20,8 @@ const StockBar: React.FC<StockBarProps> = ({ width, color }) => {
     return (
         <div
             ref={barRef}
-            className={`h-full ${color} rounded-full transition-all duration-1000`}
+            className="h-full rounded-full transition-all duration-1000"
+            style={{ background: color }}
         />
     );
 };
@@ -31,10 +33,13 @@ interface StockVisualizerProps {
 
 const StockVisualizer: React.FC<StockVisualizerProps> = ({ currentStock, totalStock }) => {
     return (
-        <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-            <div className="flex items-center gap-2 mb-6">
-                <BarChart3 className="text-slate-400" size={20} />
-                <h2 className="text-lg font-black text-slate-800">ภาพรวมสต็อก (Stock Visualizer)</h2>
+        <div className="pm-card" style={{ padding: 16 }}>
+            <div className="flex items-center gap-3 mb-4">
+                <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center' }}><BarChart3 size={20} /></div>
+                <div>
+                    <h3 className="pm-h">สัดส่วนตามชนิดพาเลท</h3>
+                    <p className="pm-sub" style={{ fontSize: 13 }}>ยอดในคลัง + ระหว่างทาง เทียบกับยอดรวม</p>
+                </div>
             </div>
 
             {/* Visual Bars */}
@@ -45,15 +50,15 @@ const StockVisualizer: React.FC<StockVisualizerProps> = ({ currentStock, totalSt
 
                     return (
                         <div key={pallet.id} className={qty === 0 ? 'opacity-40' : ''}>
-                            <div className="flex justify-between text-sm font-bold mb-1">
-                                <span className="text-slate-600 flex items-center gap-2">
-                                    <span className={`w-2.5 h-2.5 rounded-full ${pallet.color}`}></span>
-                                    {pallet.name}
+                            <div className="flex justify-between mb-1" style={{ fontSize: 14 }}>
+                                <span className="flex items-center gap-2" style={{ color: 'var(--pm-ink)' }}>
+                                    <i className="pm-dot" style={{ background: PALLET_DOT[pallet.id], width: 10, height: 10, borderRadius: 3 }} />
+                                    {PALLET_SHORT[pallet.id] || pallet.name}
                                 </span>
-                                <span className="text-slate-900">{qty}</span>
+                                <b className="pm-num" style={{ color: qty < 0 ? 'var(--pm-bad)' : 'var(--pm-ink)' }}>{qty.toLocaleString()}</b>
                             </div>
-                            <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                <StockBar width={barWidth} color={pallet.color} />
+                            <div className="h-2.5 rounded-full overflow-hidden" style={{ background: '#EEF2F8' }}>
+                                <StockBar width={barWidth} color={PALLET_DOT[pallet.id] || '#0A4FE0'} />
                             </div>
                         </div>
                     );

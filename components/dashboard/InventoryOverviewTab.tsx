@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, Package, ShieldCheck, Scale } from 'lucide-react';
-import { BranchId, Stock, Transaction, User } from '../../types';
+import { BranchId, Stock, Transaction, User, PalletId } from '../../types';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import { BRANCHES, PALLET_TYPES, EXTERNAL_PARTNERS } from '../../constants';
 import StatsCard from './StatsCard';
 import { useStock } from '../../contexts/StockContext';
@@ -145,8 +146,46 @@ export const InventoryOverviewTab: React.FC<InventoryOverviewTabProps> = ({
     });
   }, [execTotals, stats]);
 
+  // ---------- ส่วนแสดงผล (ธีมเดียวทั้งระบบ D9 · คำศัพท์หน้าจอตามแบบ W1 / M1) — ข้อมูลและการคำนวณเหมือนเดิมทุกอย่าง ----------
+  const PARTNER_IDS = ['loscam_wangnoi', 'sino', 'lamsoon', 'ufc', 'loxley', 'kopee', 'hiq_th'];
+  const partnerRows = PARTNER_IDS.map(partnerId => {
+    const partner = [...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (บัญชีหลัก)', type: 'provider' } as any].find(p => p.id === partnerId);
+    if (!partner) return null;
+    const partnerPallets = Object.entries(agingAnalysis.partnerSummaries)
+      .filter(([key]) => key.startsWith(partnerId + '_'))
+      .map(([, s]) => s as any);
+    const totalDebt = partnerPallets.reduce((sum, s) => sum + (s.openQty || 0), 0);
+    const totalRent = partnerPallets.reduce((sum, s) => sum + (s.rent || 0), 0);
+    const maxRate = Math.max(...partnerPallets.map(s => s.currentRate || 0), 0);
+    const name = partnerId === 'loscam_wangnoi' ? 'Loscam (บัญชีหลัก)' : partner.name;
+    const kind = partnerId === 'loscam_wangnoi' ? 'บัญชีรวม' : partnerId === 'sino' ? 'ยืมใช้ / คืนตามกำหนด' : partner.type === 'provider' ? 'เรายืมจากเขา' : 'ฝั่งลูกค้า';
+    const rate = totalRent > 0
+      ? <span className="pm-pill pm-p-bad">฿{totalRent.toLocaleString()}</span>
+      : partnerId === 'loscam_wangnoi'
+        ? <span className="pm-pill pm-p-blue">฿{maxRate.toFixed(2)} / วัน</span>
+        : partnerId === 'sino'
+          ? <span className="pm-pill pm-p-ok">ฟรี 10 วัน</span>
+          : <span className="pm-pill" style={{ background: '#F3F6FB', color: 'var(--pm-muted)' }}>ไม่มีค่าเช่า</span>;
+    const chips = partnerPallets.length > 0 ? partnerPallets.map((s, idx) => (
+      <span key={idx} className="pm-pill" style={{ fontSize: 12, padding: '2px 8px', background: s.openQty !== 0 ? '#F3F6FB' : 'transparent', color: s.openQty !== 0 ? 'var(--pm-ink)' : '#B5BED3' }}>
+        <i className="pm-dot" style={{ background: PALLET_DOT[s.palletId as PalletId] || '#94a3b8', width: 9, height: 9, borderRadius: 3 }} />
+        {PALLET_SHORT[s.palletId as PalletId] || s.palletId} {s.openQty}
+      </span>
+    )) : <span className="pm-sub">ไม่มียอดค้าง</span>;
+    return { partnerId, name, kind, totalDebt, rate, chips };
+  }).filter(Boolean) as { partnerId: string; name: string; kind: string; totalDebt: number; rate: React.ReactNode; chips: React.ReactNode }[];
+
+  const totalStockAll = diffRows.reduce((s, r) => s + r.stockTotal, 0);
+  const totalExecAll = diffRows.reduce((s, r) => s + r.execTotal, 0);
+  const totalDiffAll = diffRows.reduce((s, r) => s + r.diff, 0);
+  const diffPill = (d: number) => (
+    <span className={`pm-pill pm-num ${d > 0 ? 'pm-p-ok' : d < 0 ? 'pm-p-bad' : ''}`} style={d === 0 ? { background: '#F3F6FB', color: 'var(--pm-muted)' } : undefined}>
+      {d > 0 ? '+' : ''}{d.toLocaleString()}
+    </span>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="pm-page space-y-4">
       {/* เตือนว่าช่องไหนไม่ได้นับสต็อกจริงมานาน ยอดในระบบอาจคลาดเคลื่อน */}
       <StockCountReminder
         stock={stock}
@@ -154,23 +193,22 @@ export const InventoryOverviewTab: React.FC<InventoryOverviewTabProps> = ({
         selectedBranch={selectedBranch}
       />
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-1">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tighter">Inventory Overview</h1>
-          <p className="text-sm font-medium text-slate-500">ดูยอด Physical Stock (รวมระหว่างทาง)</p>
+          <h1 style={{ fontSize: 24, fontWeight: 600, color: 'var(--pm-navy)' }}>ยอดพาเลทคงเหลือ</h1>
+          <p className="pm-sub" style={{ fontSize: 14 }}>ยอดในคลัง + ระหว่างทาง (รอปลายทางรับ)</p>
         </div>
-        <div className="flex gap-2 bg-white/80 backdrop-blur rounded-full p-1 border border-slate-200 shadow-sm w-full md:w-auto">
+        <div className="grid grid-cols-3 gap-2 md:flex">
           {[
-            { id: 'stock', label: 'Stock Overview' },
-            { id: 'executive', label: 'Executive Summary' },
-            { id: 'difference', label: 'Difference' },
+            { id: 'stock', label: 'ยอดคงเหลือ' },
+            { id: 'executive', label: 'สรุปผู้บริหาร' },
+            { id: 'difference', label: 'ส่วนต่าง' },
           ].map(t => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setViewTab(t.id as 'stock' | 'executive' | 'difference')}
-              className={`px-4 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap ${viewTab === t.id
-                ? 'bg-slate-900 text-white shadow-md'
-                : 'text-slate-500 hover:text-slate-800'}`}
+              className={`pm-chip ${viewTab === t.id ? 'pm-on' : ''}`}
             >
               {t.label}
             </button>
@@ -179,338 +217,163 @@ export const InventoryOverviewTab: React.FC<InventoryOverviewTabProps> = ({
       </div>
 
       {viewTab === 'difference' ? (
-        <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
-              <Scale size={20} />
-            </div>
+        <div className="pm-card" style={{ padding: 16 }}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="pm-ic-ok" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center' }}><Scale size={20} /></div>
             <div>
-              <h3 className="text-lg font-black text-slate-800">Difference (Stock − Executive)</h3>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-0.5">ส่วนต่างต่อชนิดพาเลท: Stock Overview ลบ Executive Partner Summary</p>
+              <h3 className="pm-h">ส่วนต่าง (ยอดคงเหลือ − ยอดค้างคู่ค้า)</h3>
+              <p className="pm-sub" style={{ fontSize: 13 }}>ต่อชนิดพาเลท : หน้ายอดคงเหลือ ลบ สรุปยอดค้างคู่ค้า</p>
             </div>
           </div>
 
-          {/* Desktop Table */}
+          {/* จอใหญ่ : ตาราง */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="pm-table">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-100 text-slate-500">
-                  <th className="p-3 text-left font-black uppercase tracking-widest text-[10px]">ชนิดพาเลท</th>
-                  <th className="p-3 text-center font-black uppercase tracking-widest text-[10px]">Stock Overview (รวม Pending)</th>
-                  <th className="p-3 text-center font-black uppercase tracking-widest text-[10px]">Executive Summary (ยอดค้าง)</th>
-                  <th className="p-3 text-center font-black uppercase tracking-widest text-[10px]">ส่วนต่าง (Stock − Exec)</th>
+                <tr>
+                  <th>ชนิดพาเลท</th>
+                  <th className="pm-r">ยอดคงเหลือ (รวมระหว่างทาง)</th>
+                  <th className="pm-r">ยอดค้างคู่ค้า</th>
+                  <th className="pm-r">ส่วนต่าง</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50">
-                {diffRows.map(row => {
-                  const diffColor = row.diff > 0
-                    ? 'text-emerald-600'
-                    : row.diff < 0
-                    ? 'text-red-600'
-                    : 'text-slate-400';
-                  const diffBg = row.diff > 0
-                    ? 'bg-emerald-50'
-                    : row.diff < 0
-                    ? 'bg-red-50'
-                    : 'bg-slate-50';
-                  return (
-                    <tr key={row.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-3">
-                        <div className="flex items-center gap-2">
-                          <span className={`w-3 h-3 rounded-full inline-block ${row.color}`} />
-                          <div>
-                            <div className="font-black text-slate-900">{row.name}</div>
-                            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{row.id}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className="font-black text-slate-900">{row.stockTotal.toLocaleString()}</span>
-                        <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className="font-black text-slate-700">{row.execTotal.toLocaleString()}</span>
-                        <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full font-black text-sm ${diffBg} ${diffColor}`}>
-                          {row.diff > 0 ? '+' : ''}{row.diff.toLocaleString()}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-                <tr className="bg-slate-50 border-t-2 border-slate-200">
-                  <td className="p-3 font-black text-slate-800 text-[11px] uppercase tracking-widest">รวมทั้งหมด</td>
-                  <td className="p-3 text-center font-black text-slate-900">
-                    {diffRows.reduce((s, r) => s + r.stockTotal, 0).toLocaleString()}
-                    <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                  </td>
-                  <td className="p-3 text-center font-black text-slate-700">
-                    {diffRows.reduce((s, r) => s + r.execTotal, 0).toLocaleString()}
-                    <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                  </td>
-                  <td className="p-3 text-center">
-                    {(() => {
-                      const totalDiff = diffRows.reduce((s, r) => s + r.diff, 0);
-                      const totalColor = totalDiff > 0 ? 'text-emerald-600 bg-emerald-50' : totalDiff < 0 ? 'text-red-600 bg-red-50' : 'text-slate-400 bg-slate-50';
-                      return (
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full font-black text-sm ${totalColor}`}>
-                          {totalDiff > 0 ? '+' : ''}{totalDiff.toLocaleString()}
-                        </span>
-                      );
-                    })()}
-                  </td>
+              <tbody>
+                {diffRows.map(row => (
+                  <tr key={row.id}>
+                    <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><i className="pm-dot" style={{ background: PALLET_DOT[row.id as PalletId] }} /><b>{PALLET_SHORT[row.id as PalletId] || row.name}</b></span></td>
+                    <td className="pm-r pm-num"><b>{row.stockTotal.toLocaleString()}</b> <span className="pm-sub">ตัว</span></td>
+                    <td className="pm-r pm-num">{row.execTotal.toLocaleString()} <span className="pm-sub">ตัว</span></td>
+                    <td className="pm-r">{diffPill(row.diff)}</td>
+                  </tr>
+                ))}
+                <tr style={{ background: '#F8FAFE' }}>
+                  <td><b>รวมทั้งหมด</b></td>
+                  <td className="pm-r pm-num"><b>{totalStockAll.toLocaleString()}</b> <span className="pm-sub">ตัว</span></td>
+                  <td className="pm-r pm-num"><b>{totalExecAll.toLocaleString()}</b> <span className="pm-sub">ตัว</span></td>
+                  <td className="pm-r">{diffPill(totalDiffAll)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          {/* Mobile Card View */}
-          <div className="md:hidden space-y-3">
-            {diffRows.map(row => {
-              const diffColor = row.diff > 0
-                ? 'text-emerald-600'
-                : row.diff < 0
-                ? 'text-red-600'
-                : 'text-slate-400';
-              return (
-                <div key={row.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-3 h-3 rounded-full inline-block ${row.color}`} />
-                      <div>
-                        <div className="font-black text-slate-900 text-sm">{row.name}</div>
-                        <div className="text-[9px] text-slate-400 font-bold uppercase">{row.id}</div>
-                      </div>
-                    </div>
-                    <div className={`text-xl font-black ${diffColor}`}>
-                      {row.diff > 0 ? '+' : ''}{row.diff.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="flex justify-between text-[11px] text-slate-500">
-                    <span>Stock: <strong className="text-slate-800">{row.stockTotal.toLocaleString()}</strong></span>
-                    <span>Executive: <strong className="text-slate-800">{row.execTotal.toLocaleString()}</strong></span>
-                  </div>
+          {/* มือถือ : การ์ด */}
+          <div className="md:hidden">
+            {diffRows.map(row => (
+              <div key={row.id} className="pm-line" style={{ padding: '12px 2px' }}>
+                <i className="pm-dot" style={{ background: PALLET_DOT[row.id as PalletId] }} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="pm-nm">{PALLET_SHORT[row.id as PalletId] || row.name}</div>
+                  <div className="pm-sub">คงเหลือ <b className="pm-num" style={{ color: 'var(--pm-ink)' }}>{row.stockTotal.toLocaleString()}</b> · ค้างคู่ค้า <b className="pm-num" style={{ color: 'var(--pm-ink)' }}>{row.execTotal.toLocaleString()}</b></div>
                 </div>
-              );
-            })}
-            <div className="p-4 bg-slate-100 rounded-2xl border border-slate-200">
-              <div className="flex justify-between items-center">
-                <div className="font-black text-slate-700 text-sm uppercase tracking-widest">รวมทั้งหมด</div>
-                {(() => {
-                  const totalDiff = diffRows.reduce((s, r) => s + r.diff, 0);
-                  const totalColor = totalDiff > 0 ? 'text-emerald-600' : totalDiff < 0 ? 'text-red-600' : 'text-slate-400';
-                  return <div className={`text-xl font-black ${totalColor}`}>{totalDiff > 0 ? '+' : ''}{totalDiff.toLocaleString()}</div>;
-                })()}
+                {diffPill(row.diff)}
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500 mt-1">
-                <span>Stock: <strong className="text-slate-800">{diffRows.reduce((s, r) => s + r.stockTotal, 0).toLocaleString()}</strong></span>
-                <span>Executive: <strong className="text-slate-800">{diffRows.reduce((s, r) => s + r.execTotal, 0).toLocaleString()}</strong></span>
+            ))}
+            <div className="pm-line" style={{ padding: '12px 2px', background: '#F8FAFE', borderRadius: 12 }}>
+              <div style={{ flex: 1 }}>
+                <div className="pm-nm">รวมทั้งหมด</div>
+                <div className="pm-sub">คงเหลือ <b className="pm-num">{totalStockAll.toLocaleString()}</b> · ค้างคู่ค้า <b className="pm-num">{totalExecAll.toLocaleString()}</b></div>
               </div>
+              {diffPill(totalDiffAll)}
             </div>
           </div>
         </div>
       ) : viewTab === 'executive' ? (
-        <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
-                <ShieldCheck size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg font-black text-slate-800">Executive Partner Summary</h3>
-                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-0.5">สรุปยอดค้างและเรทค่าเช่าปัจจุบัน</p>
-              </div>
+        <div className="pm-card" style={{ padding: 16 }}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center' }}><ShieldCheck size={20} /></div>
+            <div>
+              <h3 className="pm-h">สรุปยอดค้างคู่ค้า (ผู้บริหาร)</h3>
+              <p className="pm-sub" style={{ fontSize: 13 }}>ยอดค้างและอัตราค่าเช่าปัจจุบัน</p>
             </div>
           </div>
 
-          {/* Desktop Table View */}
+          {/* จอใหญ่ : ตาราง */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="pm-table">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-100 text-slate-500">
-                  <th className="p-4 text-left font-black uppercase tracking-widest text-[10px]">คู่ค้า (Partner)</th>
-                  <th className="p-4 text-center font-black uppercase tracking-widest text-[10px]">สต็อกคงเหลือ (ยอดต้องคืน)</th>
-                  <th className="p-4 text-center font-black uppercase tracking-widest text-[10px]">เรทราคาปัจจุบัน</th>
-                  <th className="p-4 text-left font-black uppercase tracking-widest text-[10px]">หมายเหตุ / สถานะ (Status)</th>
+                <tr>
+                  <th>คู่ค้า</th>
+                  <th className="pm-r">ยอดค้าง (ต้องคืน)</th>
+                  <th style={{ textAlign: 'center' }}>ค่าเช่า / อัตรา</th>
+                  <th>แยกตามชนิด</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50">
-                {['loscam_wangnoi', 'sino', 'lamsoon', 'ufc', 'loxley', 'kopee', 'hiq_th'].map(partnerId => {
-                  const partner = [...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (Main Account)', type: 'provider' } as any].find(p => p.id === partnerId);
-                  if (!partner) return null;
-
-                  const partnerPallets = Object.entries(agingAnalysis.partnerSummaries)
-                    .filter(([key]) => key.startsWith(partnerId + '_'))
-                    .map(([, s]) => s as any);
-
-                  const totalDebt = partnerPallets.reduce((sum, s) => sum + (s.openQty || 0), 0);
-                  const totalRent = partnerPallets.reduce((sum, s) => sum + (s.rent || 0), 0);
-                  const maxRate = Math.max(...partnerPallets.map(s => s.currentRate || 0), 0);
-
-                  return (
-                    <tr key={partnerId} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4">
-                        <div className="font-black text-slate-900">{partnerId === 'loscam_wangnoi' ? 'Loscam (Main Account)' : partner.name}</div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase">
-                          {partnerId === 'loscam_wangnoi' ? 'Aggregated Account' :
-                            partnerId === 'sino' ? 'ยืมใช้ / คืนตามกำหนด' :
-                            partner.type === 'provider' ? 'เรายืมจากเขา (Provider)' : 'ส่วนงานลูกค้า (Customer)'}
-                        </div>
-                      </td>
-                      <td className="p-4 text-center">
-                        <span className={`text-xl font-black ${totalDebt !== 0 ? 'text-slate-900' : 'text-slate-300'}`}>
-                          {totalDebt.toLocaleString()}
-                        </span>
-                        <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                      </td>
-                      <td className="p-4 text-center">
-                        {totalRent > 0 ? (
-                          <div className="inline-flex items-center px-3 py-1 bg-red-50 text-red-700 rounded-full font-black text-xs">
-                            ฿{totalRent.toLocaleString()}
-                          </div>
-                        ) : partnerId === 'loscam_wangnoi' ? (
-                          <div className="inline-flex items-center px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full font-black text-xs">
-                            ฿{maxRate.toFixed(2)} / วัน
-                          </div>
-                        ) : partnerId === 'sino' ? (
-                          <div className="inline-flex items-center px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full font-black text-xs">
-                            ฟรี (10 วัน)
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center px-3 py-1 bg-slate-100 text-slate-500 rounded-full font-black text-xs">
-                            ไม่มีค่าเช่า
-                          </div>
-                        )}
-                      </td>
-                      <td className="p-4">
-                        <div className="flex flex-wrap gap-1">
-                          {partnerPallets.length > 0 ? partnerPallets.map((s, idx) => (
-                            <span key={idx} className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${s.openQty !== 0 ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-slate-300'}`}>
-                              {s.palletId.replace('loscam_', '').toUpperCase()}: {s.openQty} ตัว
-                            </span>
-                          )) : <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Normal (No Debt)</span>}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+              <tbody>
+                {partnerRows.map(r => (
+                  <tr key={r.partnerId}>
+                    <td><b>{r.name}</b><div className="pm-sub">{r.kind}</div></td>
+                    <td className="pm-r pm-num"><b style={{ fontSize: 18, color: r.totalDebt !== 0 ? 'var(--pm-ink)' : '#B5BED3' }}>{r.totalDebt.toLocaleString()}</b> <span className="pm-sub">ตัว</span></td>
+                    <td style={{ textAlign: 'center' }}>{r.rate}</td>
+                    <td><div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{r.chips}</div></td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
 
-          {/* Mobile Card View */}
-          <div className="md:hidden space-y-4">
-            {['loscam_wangnoi', 'sino', 'lamsoon', 'ufc', 'loxley', 'kopee', 'hiq_th'].map(partnerId => {
-              const partner = [...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (Main Account)', type: 'provider' } as any].find(p => p.id === partnerId);
-              if (!partner) return null;
-
-              const partnerPallets = Object.entries(agingAnalysis.partnerSummaries)
-                .filter(([key]) => key.startsWith(partnerId + '_'))
-                .map(([, s]) => s as any);
-
-              const totalDebt = partnerPallets.reduce((sum, s) => sum + (s.openQty || 0), 0);
-              const totalRent = partnerPallets.reduce((sum, s) => sum + (s.rent || 0), 0);
-              const maxRate = Math.max(...partnerPallets.map(s => s.currentRate || 0), 0);
-
-              return (
-                <div key={partnerId} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <div className="font-black text-slate-900 text-sm">{partnerId === 'loscam_wangnoi' ? 'Loscam (Main Account)' : partner.name}</div>
-                      <div className="text-[9px] text-slate-400 font-bold uppercase">
-                        {partnerId === 'loscam_wangnoi' ? 'Aggregated' : partnerId === 'sino' ? 'Sino Pacific' : partner.type === 'provider' ? 'Provider' : 'Customer'}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className={`text-lg font-black ${totalDebt !== 0 ? 'text-slate-900' : 'text-slate-300'}`}>
-                        {totalDebt.toLocaleString()}
-                        <span className="text-[10px] ml-1 font-bold text-slate-400 uppercase">Qty</span>
-                      </div>
-                    </div>
+          {/* มือถือ : การ์ด */}
+          <div className="md:hidden">
+            {partnerRows.map(r => (
+              <div key={r.partnerId} style={{ padding: '12px 2px', borderBottom: '1px solid #F0F3F9' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="pm-nm">{r.name}</div>
+                    <div className="pm-sub">{r.kind}</div>
                   </div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="text-[10px] font-bold text-slate-400">Current Rate:</div>
-                    {totalRent > 0 ? (
-                      <div className="px-3 py-1 bg-red-50 text-red-700 rounded-full font-black text-xs">
-                        ฿{totalRent.toLocaleString()}
-                      </div>
-                    ) : partnerId === 'loscam_wangnoi' ? (
-                      <div className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full font-black text-xs">
-                        ฿{maxRate.toFixed(2)}/Day
-                      </div>
-                    ) : (
-                      <div className="px-3 py-1 bg-slate-200 text-slate-500 rounded-full font-black text-xs">
-                        {partnerId === 'sino' ? 'Free 10D' : 'No Rental'}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {partnerPallets.map((s, idx) => (
-                      <span key={idx} className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${s.openQty !== 0 ? 'bg-white text-slate-600 border border-slate-100' : 'bg-transparent text-slate-300'}`}>
-                        {s.palletId.replace('loscam_', '').toUpperCase()}: {s.openQty}
-                      </span>
-                    ))}
+                  <div style={{ textAlign: 'right' }}>
+                    <b className="pm-num" style={{ fontSize: 20, color: r.totalDebt !== 0 ? 'var(--pm-ink)' : '#B5BED3' }}>{r.totalDebt.toLocaleString()}</b> <span className="pm-sub">ตัว</span>
                   </div>
                 </div>
-              );
-            })}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 6 }}>{r.rate}{r.chips}</div>
+              </div>
+            ))}
           </div>
         </div>
       ) : (
         <>
           {alerts.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {alerts.map((alert, idx) => (
-                <div key={idx} className={`${alert.bgColor} border ${alert.borderColor} rounded-2xl p-4 flex items-start gap-3 shadow-sm animate-in fade-in slide-in-from-top-2`}>
-                  <AlertCircle className={alert.color} />
+                <div key={idx} className="pm-notice" style={alert.type === 'MAX'
+                  ? { background: 'var(--pm-bad-soft)', color: 'var(--pm-bad)' }
+                  : { background: 'var(--pm-warn-soft)', color: '#8A4B00' }}>
+                  <AlertCircle size={20} style={{ flex: 'none' }} />
                   <div>
-                    <h3 className={`${alert.color.replace('text-', 'text-')} font-bold`}>
-                      แจ้งเตือนระดับสต็อก ({alert.type === 'MAX' ? 'เกินกำหนด' : 'ต่ำกว่าเกณฑ์'})
-                    </h3>
-                    <p className={`${alert.color} text-sm mt-1 font-medium`}>
-                      พาเลท {alert.palletName} ปัจจุบันมี {alert.qty} ตัว
-                      {alert.type === 'MAX'
-                        ? ` (สูงกว่าค่า Max ที่ตั้งไว้ ${alert.limit} ตัว)`
-                        : ` (ต่ำกว่าค่า Min ที่ตั้งไว้ ${alert.limit} ตัว)`}
-                      กรุณาตรวจสอบและดำเนินการ
-                    </p>
+                    <b>แจ้งเตือนระดับสต็อก ({alert.type === 'MAX' ? 'เกินกำหนด' : 'ต่ำกว่าเกณฑ์'})</b><br />
+                    {alert.palletName} ตอนนี้มี {alert.qty} ตัว
+                    {alert.type === 'MAX'
+                      ? ` (สูงกว่าค่าสูงสุดที่ตั้งไว้ ${alert.limit} ตัว)`
+                      : ` (ต่ำกว่าค่าต่ำสุดที่ตั้งไว้ ${alert.limit} ตัว)`}
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatsCard
-              title="ยอดรวมสต็อกในสาขา (Fleet)"
+              title="รวมทุกชนิด (ในสาขา + ระหว่างทาง)"
               value={stats.totalStock}
               confirmedValue={stats.totalStock - stats.totalPending}
               pendingValue={stats.totalPending}
               icon={Package}
               color="bg-slate-900"
               textColor="text-slate-900"
-              subtext="Excluding Partner Balances"
+              subtext="ไม่รวมยอดค้างคู่ค้า"
             />
             {PALLET_TYPES.map(pt => {
               const palletStats = stats[pt.id] || { total: 0, confirmed: 0, pending: 0 };
-              const colorMap: Record<string, string> = {
-                'bg-red-600': 'text-red-600', 'bg-yellow-400': 'text-amber-600', 'bg-blue-400': 'text-blue-600',
-                'bg-orange-500': 'text-orange-600', 'bg-gray-400': 'text-gray-600', 'bg-teal-500': 'text-teal-600',
-                'bg-indigo-500': 'text-indigo-600',
-              };
               return (
                 <StatsCard
                   key={pt.id}
-                  title={pt.name}
+                  title={PALLET_SHORT[pt.id as PalletId] || pt.name}
                   value={palletStats.total}
                   confirmedValue={palletStats.confirmed}
                   pendingValue={palletStats.pending}
                   icon={Package}
                   color={pt.color}
-                  textColor={colorMap[pt.color] || 'text-slate-600'}
-                  subtext={palletStats.total < 0 ? "⚠️ สต็อกติดลบ" : "Physical Stock"}
+                  textColor="text-slate-900"
+                  subtext={palletStats.total < 0 ? 'สต็อกติดลบ' : 'ยอดในคลัง'}
                   alert={alerts.some(a => a.palletName.includes(pt.name))}
                 />
               );

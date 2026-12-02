@@ -2,6 +2,9 @@ import React from 'react';
 import { ArrowDownCircle, ArrowUpCircle, Save, Plus, Trash2, Truck } from 'lucide-react';
 import { TransactionType, PalletId, BranchId } from '../../types';
 import { BRANCHES, EXTERNAL_PARTNERS, PALLET_TYPES, VEHICLE_TYPES } from '../../constants';
+import { checkMovement } from '../../utils/movementRules';
+import { bangkokDate, BACKDATE_LIMIT_DAYS } from '../../utils/ledger';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface MovementFormProps {
     transactionType: TransactionType;
@@ -48,6 +51,8 @@ const MovementForm: React.FC<MovementFormProps> = ({
     selectedBranch,
     isProcessing
 }) => {
+    const { currentUser } = useAuth();
+    const isAdmin = currentUser?.role === 'ADMIN';
     return (
         <div className="glass p-6 rounded-3xl border border-slate-200 bg-white">
             <h2 className="text-xl font-black text-slate-900 mb-6">Record Movement</h2>
@@ -124,61 +129,12 @@ const MovementForm: React.FC<MovementFormProps> = ({
                                 {branch.name}
                             </option>
                         ))}
-                        {selectedBranch !== 'maintenance_stock' && EXTERNAL_PARTNERS.filter(p => {
-                            // Version 2.5.0: Enhanced Partner Branch Restrictions
-
-                            // Rule 0: Global 'No OUT to Neo Corp'
-                            if (transactionType === 'OUT' && p.id === 'neo_corp') return false;
-
-                            // Rule 1 & 2: Lamsoon, UFC, Loxley, Kopee (Strictly Sai 3 for IN/OUT)
-                            // User Request 03/02/2026: ล่ำสูง ufc โคฟี่ รับเข้าแค่ สาย3 จ่ายออกแค่ สาย3
-                            if (['lamsoon', 'ufc', 'loxley', 'kopee'].includes(p.id)) {
-                                if (selectedBranch === 'sai3') return true;
-                                if (selectedBranch === 'hub_nw' && transactionType === 'OUT' && p.id === 'lamsoon') return true;
-                                return false;
-                            }
-
-                            // Rule 3: HI-Q logic
-                            // เดิมกำหนดสาขาไว้ตรงนี้ (สาย 3 เท่านั้น) ทำให้ต้องแก้ 2 ที่เมื่อเปลี่ยนกติกา
-                            // จึงเปลี่ยนมาอ่านจาก branchRestriction ใน constants ให้เป็นแหล่งความจริงเดียว
-                            // ปัจจุบันอนุญาต: สาย 3 และศูนย์ฯ นครสวรรค์ (hub_nw)
-                            if (p.id === 'hiq_th') {
-                                const allowed = transactionType === 'IN'
-                                    ? p.branchRestriction?.in
-                                    : p.branchRestriction?.out;
-                                const isBranchAllowed = allowed === 'all'
-                                    ? true
-                                    : Array.isArray(allowed) && allowed.includes(selectedBranch);
-                                if (!isBranchAllowed) return false;
-
-                                const hasHiq = items.some(item => item.palletId === 'hiq');
-                                const hasNonHiq = items.some(item => item.palletId !== '' && item.palletId !== 'hiq');
-                                if (hasNonHiq && !hasHiq) return false;
-                                return true;
-                            }
-
-                            // Rule 4: Loscam provider logic
-                            if (p.id === 'neo_corp') {
-                                if (transactionType === 'OUT') return false;
-                                return true; // IN allowed at all branches
-                            }
-                            if (p.id === 'loscam_wangnoi') {
-                                if (selectedBranch !== 'hub_nw') return false; // Returns only via Hub NW
-                                return true;
-                            }
-
-                            // Rule 5: Sino-Pacific logic (User request 03/02/2026)
-                            if (p.id === 'sino') {
-                                if (transactionType === 'IN') return true; // IN allowed at all branches
-                                if (!['hub_nw', 'cm', 'ekp', 'kpp', 'plk', 'ms'].includes(selectedBranch)) return false;
-                                return true;
-                            }
-
-                            // Rule 6: General & Plastic Pallet restriction (User Request 03/02/2026: โอนภายในเท่านั้น)
-                            const hasInternalOnlyPallets = items.some(item => ['general', 'plastic_circular', 'cargo_net'].includes(item.palletId as string));
-                            if (hasInternalOnlyPallets) return false; // These pallets cannot be sent/received from external partners
-
-                            return true;
+                        {EXTERNAL_PARTNERS.filter(p => {
+                            // กติกาจากทะเบียนเดียว (utils/movementRules.ts) — เดิมเขียนเงื่อนไขซ้ำไว้ที่นี่และไม่ตรงกับหน้าอื่น
+                            const palletIds = items.map(i => i.palletId).filter(Boolean) as PalletId[];
+                            const source = transactionType === 'IN' ? p.id : selectedBranch;
+                            const dest = transactionType === 'IN' ? selectedBranch : p.id;
+                            return checkMovement({ source, dest, palletIds }) === null;
                         }).map(partner => (
                             <option key={partner.id} value={partner.id} className="text-slate-900">
                                 {partner.name}
@@ -194,6 +150,9 @@ const MovementForm: React.FC<MovementFormProps> = ({
                             type="date"
                             value={transactionDate}
                             onChange={(e) => setTransactionDate(e.target.value)}
+                            // ผู้ใช้สาขาลงได้เฉพาะวันนี้ · Admin ย้อนหลังได้ 7 วัน (ตรวจซ้ำตอนบันทึก)
+                            max={bangkokDate()}
+                            min={bangkokDate(Date.now() - (isAdmin ? BACKDATE_LIMIT_DAYS.ADMIN : BACKDATE_LIMIT_DAYS.USER) * 86400000)}
                             className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             title="เลือกวันที่ (Date)"
                             aria-label="Select transaction date"

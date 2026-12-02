@@ -1,9 +1,9 @@
-import React from 'react';
-import { LogOut } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { LogOut, Warehouse, ChevronDown, ScanLine, CircleUserRound, ChevronLeft, Bell } from 'lucide-react';
+import { useStock } from '../../contexts/StockContext';
+import type { MovementJob } from '../movements/MovementTab';
 import { BranchId, User } from '../../types';
 import { BRANCHES } from '../../constants';
-// @ts-ignore
-import Swal from 'sweetalert2';
 
 interface HeaderProps {
     activeTab: 'home' | 'inventory' | 'dashboard' | 'record' | 'maintenance' | 'settings' | 'analytics' | 'history' | 'scrapsales' | 'report';
@@ -13,151 +13,125 @@ interface HeaderProps {
     canViewAll: boolean;
     handleLogout: () => void;
     setIsScannerOpen: (open: boolean) => void;
+    onHome?: () => void;
+    movementJob?: MovementJob;
+    onLate?: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({
-    activeTab,
-    currentUser,
-    selectedBranch,
-    setSelectedBranch,
-    canViewAll,
-    handleLogout,
-    setIsScannerOpen
-}) => {
+const TITLES: Record<HeaderProps['activeTab'], { title: string; sub: string }> = {
+    home: { title: 'หน้าแรก', sub: 'งานรอทำของสาขา' },
+    inventory: { title: 'ยอดพาเลทคงเหลือ', sub: 'ยอดแยกชนิด · ระหว่างทาง · ใบค้างรับ' },
+    dashboard: { title: 'แดชบอร์ด', sub: 'ภาพรวมสต็อกและความเคลื่อนไหว' },
+    record: { title: 'รับ - ส่งพาเลท', sub: '1 งาน 1 หน้า · ปลายทางต้องกดรับ · เลขใบออกตอนบันทึก' },
+    maintenance: { title: 'ซ่อมบำรุง', sub: 'ส่งซ่อม · บันทึกผลซ่อม · ส่งกลับสาขา' },
+    settings: { title: 'ตั้งค่าระบบ', sub: 'ชนิดพาเลท · สาขา · ผู้ทำรายการ · ปรับยอด' },
+    analytics: { title: 'วิเคราะห์', sub: 'ผลการดำเนินงาน' },
+    history: { title: 'เอกสาร / ประวัติ', sub: 'ทุกรายการพร้อมผู้ทำ · ยกเลิกต้องมีเหตุผล' },
+    scrapsales: { title: 'ขายซาก', sub: 'พาเลทเสียที่ซ่อมไม่ได้' },
+    report: { title: 'รายงานพาเลท', sub: 'ยอดรายสาขา · ยอดค้างคู่ค้า' },
+};
+
+/**
+ * แถบบน — ธีมเดียวทั้งระบบตามโลโก้ (D9 · แบบ W1 / M1)
+ * พื้นน้ำเงินไล่สี + เส้นทองด้านล่าง · ชื่อหน้าเป็นภาษาไทย · ชิปสาขาสีขาว · ปุ่มสแกนสีทอง
+ */
+const Header: React.FC<HeaderProps> = ({ activeTab, currentUser, selectedBranch, setSelectedBranch, canViewAll, handleLogout, setIsScannerOpen, onHome, movementJob, onLate }) => {
+    const JOB_TITLES: Partial<Record<MovementJob, { title: string; sub: string }>> = {
+        receive: { title: 'รับของเข้า', sub: 'สแกน QR หรือเลือกใบรอรับ · ส่วนต่างไป "รอตรวจสอบ"' },
+        send: { title: 'ส่งไปสาขาอื่น', sub: '1 งาน 1 หน้า · ปลายทางต้องกดรับ · เลขใบออกตอนบันทึก' },
+        partnerIn: { title: 'รับจากคู่ค้า', sub: 'แสดงเฉพาะคู่ค้าที่สาขานี้รับได้' },
+        partnerOut: { title: 'คืนคู่ค้า', sub: 'แสดงเฉพาะคู่ค้า / จุดคืนที่กติกาอนุญาต' },
+        requests: { title: 'ใบขอพาเลท', sub: 'ขอให้ส่ง / ขอให้มาเก็บ' },
+    };
+    const t = (activeTab === 'record' && movementJob && JOB_TITLES[movementJob]) || TITLES[activeTab] || TITLES.home;
+    // กระดิ่ง (แบบ W1) : ใบที่ส่งออกจากสาขานี้แล้วปลายทางยังไม่รับเกิน 24 ชม.
+    const { transactions } = useStock();
+    const lateCount = useMemo(() => {
+        const docs = new Set<string>();
+        const now = Date.now();
+        transactions.forEach(x => {
+            if (!x || x.status !== 'PENDING' || x.difKind) return;
+            if (selectedBranch !== 'ALL' && x.source !== selectedBranch) return;
+            if (now - Date.parse(x.createdAt || x.date) > 24 * 3600 * 1000) docs.add(`${x.docNo}|${x.date}|${x.source}`);
+        });
+        return docs.size;
+    }, [transactions, selectedBranch]);
+    const branchName = selectedBranch === 'ALL' ? 'ทุกสาขา' : (BRANCHES.find(b => b.id === selectedBranch)?.name || selectedBranch);
+
+    const branchControl = canViewAll ? (
+        <div className="relative min-w-0 flex-1 md:flex-none">
+            <Warehouse size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#0B1F5E] pointer-events-none" />
+            <select
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value as BranchId | 'ALL')}
+                className="w-full appearance-none bg-white text-[#0B1F5E] font-semibold text-sm rounded-xl h-11 md:h-10 pl-9 pr-9 md:min-w-[220px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F5C518]"
+                aria-label="เลือกสาขา"
+            >
+                <option value="ALL">ทุกสาขา</option>
+                {BRANCHES.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        </div>
+    ) : (
+        <div className="min-w-0 flex-1 md:flex-none flex items-center gap-2 bg-white text-[#0B1F5E] rounded-xl h-11 md:h-10 px-3">
+            <Warehouse size={18} className="shrink-0" />
+            <span className="text-sm font-semibold truncate">{branchName}</span>
+        </div>
+    );
     return (
-        <header className="bg-slate-900/80 backdrop-blur-xl sticky top-0 z-40 border-b border-white/10 px-6 py-4 flex justify-between items-center h-20 transition-all duration-300">
-            {/* Left Side (Branding on Mobile) */}
-            <div className="flex items-center gap-3 md:hidden">
-                <div className="bg-white p-1 rounded-lg shadow-lg">
-                    <img src="/logo.png" alt="Logo" className="h-6 object-contain" />
-                </div>
-                <div className="flex flex-col">
-                    <span className="text-white font-bold text-xs leading-none font-premium tracking-wider">NEOSIAM</span>
-                    <span className="text-cyan-400 text-[8px] font-black leading-none uppercase mt-1">INOUT SYSTEM</span>
-                </div>
-                <button
-                    onClick={() => setIsScannerOpen(true)}
-                    className="p-1.5 bg-cyan-500/20 text-cyan-400 rounded-lg ml-2 hover:bg-cyan-500/30 transition-colors cursor-pointer"
-                    aria-label="Open Scanner"
-                    title="สแกน QR"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="5" height="5" x="3" y="3" rx="1" /><rect width="5" height="5" x="16" y="3" rx="1" /><rect width="5" height="5" x="3" y="16" rx="1" /><path d="M21 16h-3a2 2 0 0 0-2 2v3" /><path d="M21 21v.01" /><path d="M12 7v3a2 2 0 0 1-2 2H7" /><path d="M3 12h.01" /><path d="M12 3h.01" /><path d="M12 16v.01" /><path d="M16 12h1" /><path d="M21 12v.01" /><path d="M12 21v-1" /></svg>
-                </button>
-            </div>
-
-            {/* Left Side (Desktop Page Title) */}
-            <div className="hidden md:flex flex-col">
-                <div className="text-white font-black text-xl tracking-tight uppercase font-premium animate-in fade-in slide-in-from-top-2 duration-500 text-glow">
-                    {activeTab === 'inventory' && 'Inventory Overview'}
-                    {activeTab === 'dashboard' && 'Inventory Overview'}
-                    {activeTab === 'record' && 'Movement Records'}
-                    {activeTab === 'maintenance' && 'Maintenance & Repairs'}
-                    {activeTab === 'settings' && 'System Settings'}
-                    {activeTab === 'analytics' && 'Performance Analytics'}
-                    {activeTab === 'history' && 'Transaction History'}
-                    {activeTab === 'report' && 'Pallet Report'}
-                </div>
-                <div className="text-cyan-400/80 text-[10px] font-black tracking-[0.2em] uppercase mt-0.5">
-                    Neosiam Logistics & Transport
-                </div>
-            </div>
-
-            {/* Right Side: Branch Select & User Profile */}
-            <div className="flex items-center gap-4 md:gap-6">
-
-                {/* Hub Selection */}
-                <div className="flex items-center">
-                    {canViewAll ? (
-                        <div className="relative group">
-                            <select
-                                value={selectedBranch}
-                                onChange={(e) => setSelectedBranch(e.target.value as BranchId | 'ALL')}
-                                className="appearance-none bg-white/5 border border-white/10 rounded-2xl py-2.5 pl-6 pr-12 text-center text-sm font-bold text-white shadow-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500 cursor-pointer hover:bg-white/10 transition-all min-w-[240px] font-thai"
-                                aria-label="เลือกสาขา"
-                            >
-                                <option value="ALL" className="bg-slate-900 text-white">ทุกสาขา (All Branches)</option>
-                                {BRANCHES.map(b => (
-                                    <option key={b.id} value={b.id} className="bg-slate-900 text-white">{b.name}</option>
-                                ))}
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-hover:text-cyan-400 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col items-end px-4 py-1.5 bg-white/5 rounded-xl border border-white/5">
-                            <div className="text-white font-bold text-base leading-tight font-thai">
-                                {BRANCHES.find(b => b.id === selectedBranch)?.name || selectedBranch}
-                            </div>
-                            <div className="text-cyan-400 text-[9px] font-black uppercase tracking-widest mt-0.5 opacity-80">Current Hub</div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Divider */}
-                <div className="h-8 w-px bg-white/10 hidden md:block"></div>
-
-                {/* User Profile */}
-                <div className="hidden md:flex items-center bg-white/5 rounded-2xl pl-5 pr-2 py-2 border border-white/5 gap-4 hover:bg-white/10 transition-colors">
-                    <div className="text-right">
-                        <div className="text-xs font-black text-white leading-none uppercase selection:bg-transparent">{currentUser.username}</div>
-                        <div className="text-[9px] text-cyan-400 font-black uppercase tracking-tighter mt-1 opacity-80">
-                            {currentUser.role}
-                        </div>
+        <header
+            className={`sticky top-0 z-40 text-white md:border-b-[3px] md:border-[#E0A100] md:rounded-none ${activeTab === 'record' || activeTab === 'home' ? 'hidden md:block' : 'rounded-b-[22px] border-b-[3px] border-[#E0A100]'}`}
+            style={{ background: 'linear-gradient(90deg, #0B1F5E 0%, #123A9C 70%, #1B4FC4 100%)' }}
+        >
+            {/* มือถือ (แบบ M2–M4) : ปุ่มกลับหน้าแรก + ชื่อหน้า · หน้า รับ - ส่ง วาดหัวของตัวเอง จึงซ่อนแถบนี้
+                สาขาเลือกที่ชิปหน้าแรก · สแกนอยู่ที่ปุ่มทองกลางแถบล่าง */}
+            {activeTab !== 'record' && (
+                <div className="md:hidden px-4 pt-3 pb-4 flex items-center gap-2.5">
+                    <button type="button" className="pm-back shrink-0" onClick={onHome}><ChevronLeft size={18} /> หน้าแรก</button>
+                    <div className="min-w-0">
+                        <div className="text-[19px] font-semibold leading-tight truncate">{t.title}</div>
+                        <div className="text-[12px] text-[#C9D3EE] truncate">{branchName}</div>
                     </div>
-                    <div className="w-px h-6 bg-white/10"></div>
+                </div>
+            )}
+
+            {/* จอใหญ่ : แถวเดียว */}
+            <div className="hidden md:flex h-[72px] px-6 items-center gap-3">
+                <div className="min-w-0">
+                    <div className="text-lg font-semibold leading-tight truncate">{t.title}</div>
+                    <div className="text-xs text-[#B9C6EC] truncate">{t.sub}</div>
+                </div>
+
+                <div className="flex-1" />
+
+                {branchControl}
+
+                {/* กระดิ่ง : ใบค้างรับเกิน 24 ชม. (แบบ W1) */}
+                <button type="button" onClick={onLate} className="relative w-10 h-10 rounded-xl bg-white/15 grid place-items-center cursor-pointer shrink-0"
+                    title={`ใบค้างรับเกิน 24 ชม. ${lateCount} ใบ`} aria-label="แจ้งเตือน">
+                    <Bell size={20} />
+                    {lateCount > 0 && <span className="absolute -top-1.5 -right-1.5 bg-[#D92D20] text-white text-[11px] font-bold rounded-full px-1.5">{lateCount}</span>}
+                </button>
+
+                {/* ผู้ใช้ */}
+                <div className="flex shrink-0 items-center gap-2 bg-white/10 rounded-xl h-10 pl-3 pr-1">
+                    <CircleUserRound size={20} className="text-[#F5C518]" />
+                    <div className="leading-tight">
+                        <div className="text-sm font-semibold max-w-[140px] truncate">{currentUser.name || currentUser.username}</div>
+                        <div className="text-[10px] text-[#B9C6EC]">{currentUser.role === 'ADMIN' ? 'ผู้ดูแลระบบ' : 'ผู้ใช้สาขา'}</div>
+                    </div>
                     <button
                         onClick={handleLogout}
-                        className="p-2 text-slate-500 hover:text-red-400 transition-all cursor-pointer hover:scale-110 active:scale-95"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[#C9D3EE] hover:text-white hover:bg-white/10 cursor-pointer"
                         title="ออกจากระบบ"
-                        aria-label="Logout"
+                        aria-label="ออกจากระบบ"
                     >
-                        <LogOut size={18} />
+                        <LogOut size={17} />
                     </button>
                 </div>
-
-                {/* Scan QR Button */}
-                <button
-                    onClick={() => {
-                        Swal.fire({
-                            title: 'วิธีรับพาเลทแบบรวดเร็ว (Quick Receive)',
-                            html: `
-                    <div class="text-left space-y-4 pt-4">
-                      <div class="flex items-start gap-4">
-                        <div class="bg-cyan-500 text-white w-8 h-8 flex items-center justify-center rounded-xl font-black shrink-0 shadow-lg shadow-cyan-500/20">1</div>
-                        <p class="text-sm pt-1">ใช้มือถือสแกน <b>QR Code</b> ที่มุมบนของใบส่งคืนพาเลท</p>
-                      </div>
-                      <div class="flex items-start gap-4">
-                        <div class="bg-cyan-500 text-white w-8 h-8 flex items-center justify-center rounded-xl font-black shrink-0 shadow-lg shadow-cyan-500/20">2</div>
-                        <p class="text-sm pt-1">กดลิงก์ที่ปรากฏบนหน้าจอเพื่อเปิดแอป</p>
-                      </div>
-                      <div class="flex items-start gap-4">
-                        <div class="bg-cyan-500 text-white w-8 h-8 flex items-center justify-center rounded-xl font-black shrink-0 shadow-lg shadow-cyan-500/20">3</div>
-                        <p class="text-sm pt-1">ระบบจะแสดงปุ่ม <b>"ยืนยันการรับ"</b> ให้ทันทีโดยไม่ต้องค้นหาเลขที่เอกสาร</p>
-                      </div>
-                    </div>
-                  `,
-                            icon: 'info',
-                            confirmButtonText: 'เข้าใจแล้ว',
-                            confirmButtonColor: '#06b6d4',
-                            customClass: {
-                                popup: 'rounded-[2rem] p-8',
-                                title: 'font-black text-2xl',
-                            }
-                        });
-                    }}
-                    className="hidden md:flex items-center gap-3 px-5 py-2.5 bg-cyan-500/10 text-cyan-400 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-cyan-500/20 transition-all border border-cyan-500/20 cursor-pointer shadow-lg shadow-cyan-900/10"
-                >
-                    <div className="w-5 h-5 flex items-center justify-center bg-cyan-500 text-slate-900 rounded-lg shadow-inner">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><rect width="5" height="5" x="3" y="3" rx="1" /><rect width="5" height="5" x="16" y="3" rx="1" /><rect width="5" height="5" x="3" y="16" rx="1" /><path d="M21 16h-3a2 2 0 0 0-2 2v3" /><path d="M21 21v.01" /><path d="M12 7v3a2 2 0 0 1-2 2H7" /><path d="M3 12h.01" /><path d="M12 3h.01" /><path d="M12 16v.01" /><path d="M16 12h1" /><path d="M21 12v.01" /><path d="M12 21v-1" /></svg>
-                    </div>
-                    Scan QR
-                </button>
-
             </div>
         </header>
     );
 };
-
 
 export default Header;

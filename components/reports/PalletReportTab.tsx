@@ -3,6 +3,7 @@ import { Package, Users, Building2, ChevronDown, ChevronUp, TrendingUp, AlertTri
 import { Stock, Transaction, BranchId, PalletId } from '../../types';
 import { BRANCHES, PALLET_TYPES, EXTERNAL_PARTNERS } from '../../constants';
 import { calculatePartnerBalance } from '../../utils/businessLogic';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 
 interface PalletReportTabProps {
   stock: Stock;
@@ -91,14 +92,12 @@ interface SectionCardProps {
   sub?: string;
   color?: string;
 }
-const SectionCard: React.FC<SectionCardProps> = ({ icon, label, value, sub, color = 'text-slate-900' }) => (
-  <div className="flex items-center gap-3 bg-slate-50 rounded-2xl px-4 py-3 border border-slate-100">
-    <div className="shrink-0">{icon}</div>
-    <div className="min-w-0">
-      <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</div>
-      <div className={`text-xl font-black ${color}`}>{value.toLocaleString()} <span className="text-xs font-bold text-slate-400">ตัว</span></div>
-      {sub && <div className="text-[10px] text-slate-400 font-medium">{sub}</div>}
-    </div>
+/** กล่องตัวเลขย่อย (ธีม D9) — color เป็นค่าสี CSS เช่น var(--pm-ok) */
+const SectionCard: React.FC<SectionCardProps> = ({ icon, label, value, sub, color = 'var(--pm-ink)' }) => (
+  <div className="rounded-xl min-w-0" style={{ padding: '10px 12px', background: '#F8FAFE', border: '1px solid #EEF2F8' }}>
+    <div className="pm-sub flex items-start gap-1.5" style={{ fontSize: 13, lineHeight: 1.3 }}><span className="shrink-0" style={{ marginTop: 1 }}>{icon}</span>{label}</div>
+    <div className="pm-num" style={{ fontSize: 20, fontWeight: 700, color, marginTop: 4 }}>{value.toLocaleString()} <span className="pm-sub" style={{ fontSize: 13 }}>ตัว</span></div>
+    {sub && <div className="pm-sub hidden sm:block">{sub}</div>}
   </div>
 );
 
@@ -132,7 +131,7 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
     });
 
     transactions.forEach(t => {
-      if (t.status === 'PENDING' && group.pallets.includes(t.palletId as PalletId)) {
+      if (t.status === 'PENDING' && !t.difKind && group.pallets.includes(t.palletId as PalletId)) {
         pendingQty += t.qty;
       }
     });
@@ -240,317 +239,196 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
   }, [group, stock, transactions]);
 
   const hasData = data.weHave > 0 || data.maintenanceQty > 0 || data.totalProviderDebt > 0;
+  const stripe = PALLET_DOT[group.pallets[0]] || '#0A4FE0';
+  const netBad = data.netBalance < 0;
+
+  // แถวรายการในกล่องสรุป (ไอคอน · ชื่อ · ตัวเลข)
+  const sumRow = (icon: React.ReactNode, label: string, qty: number, color = 'var(--pm-ink)') => (
+    <div className="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2">
+      <span className="flex items-center gap-2" style={{ fontSize: 14, minWidth: 0 }}>{icon}{label}</span>
+      <b className="pm-num" style={{ color, flex: 'none' }}>{qty.toLocaleString()}</b>
+    </div>
+  );
+  // ปุ่มเปิด/ปิดรายละเอียด
+  const toggleBtn = (open: boolean, onClick: () => void, icon: React.ReactNode, label: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full flex items-center justify-between gap-2 rounded-xl transition-colors"
+      style={{ padding: '10px 14px', background: '#F8FAFE', border: '1px solid #EEF2F8', minHeight: 44 }}
+    >
+      <span className="flex items-center gap-2" style={{ fontSize: 14, color: 'var(--pm-ink)' }}>{icon}{label}</span>
+      {open ? <ChevronUp size={16} color="var(--pm-muted)" /> : <ChevronDown size={16} color="var(--pm-muted)" />}
+    </button>
+  );
+  const sectionHead = (label: string, right?: React.ReactNode) => (
+    <div className="flex flex-wrap items-center gap-2 mb-2">
+      <span style={{ width: 4, height: 18, borderRadius: 4, background: stripe, flex: 'none' }} />
+      <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--pm-navy)' }}>{label}</h3>
+      {right && <span className="ml-auto">{right}</span>}
+    </div>
+  );
+  const debtLine = (d: { name: string; palletId: string; qty: number }, idx: number, kind: string) => (
+    <div key={idx} className="pm-line" style={{ padding: '10px 2px' }}>
+      <i className="pm-dot" style={{ background: PALLET_DOT[d.palletId as PalletId] || stripe }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="pm-nm">{d.name}</div>
+        <div className="pm-sub">{kind} · {PALLET_SHORT[d.palletId as PalletId] || d.palletId}</div>
+      </div>
+      <b className="pm-num" style={{ fontSize: 16 }}>{d.qty.toLocaleString()}</b> <span className="pm-sub">ตัว</span>
+    </div>
+  );
 
   return (
-    <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
-      {/* Header */}
-      <div className={`bg-gradient-to-r ${group.color} p-6`}>
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-white/20 rounded-xl">
-            <Package size={22} className="text-white" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-white">{group.label}</h2>
-            <p className="text-white/70 text-xs font-bold uppercase tracking-widest mt-0.5">
-              ยอดสุทธิ (Net) {data.netBalance.toLocaleString()} ตัว
-            </p>
-          </div>
+    <div className="pm-card" style={{ borderTop: `4px solid ${stripe}`, overflow: 'hidden' }}>
+      {/* หัวการ์ด */}
+      <div className="flex flex-wrap items-center gap-3" style={{ padding: '14px 16px', borderBottom: '1px solid #EEF2F8' }}>
+        <div style={{ width: 40, height: 40, borderRadius: 12, background: `${stripe}1A`, color: stripe, display: 'grid', placeItems: 'center', flex: 'none' }}>
+          <Package size={20} />
         </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--pm-navy)' }}>{group.label}</h2>
+          <p className="pm-sub" style={{ fontSize: 13 }}>ถือครอง {data.weHave.toLocaleString()} · ยืมมา {data.totalBorrowed.toLocaleString()}</p>
+        </div>
+        <span className={`pm-pill pm-num ${netBad ? 'pm-p-bad' : 'pm-p-ok'}`} style={{ flex: 'none' }}>
+          สุทธิ {data.netBalance.toLocaleString()} ตัว
+        </span>
       </div>
 
-      <div className="p-6 space-y-6">
+      <div className="space-y-5" style={{ padding: 16 }}>
         {!hasData ? (
-          <div className="text-center py-8 text-slate-300">
-            <Package size={40} className="mx-auto mb-2 opacity-40" />
-            <p className="font-bold text-slate-400">ไม่มีข้อมูลพาเลทในกลุ่มนี้</p>
+          <div className="text-center py-6">
+            <Package size={36} className="mx-auto mb-2" color="#B5BED3" />
+            <p className="pm-sub" style={{ fontSize: 14 }}>ไม่มีข้อมูลพาเลทในกลุ่มนี้</p>
           </div>
         ) : (
           <>
-            {/* Section 1: Account Neo */}
+            {/* 1 : สต็อกของนีโอสยาม */}
             <div>
-              <div className="flex items-center gap-2 mb-3">
-                <div className={`w-1 h-5 rounded-full bg-gradient-to-b ${group.color}`} />
-                <h3 className="text-sm font-black text-slate-700 uppercase tracking-widest">Account Neo (สต็อกในสาขา)</h3>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {sectionHead('สต็อกของนีโอสยาม (ในสาขา)')}
+              <div className="grid grid-cols-3 gap-2">
                 <SectionCard
-                  icon={<CheckCircle size={18} className="text-emerald-500" />}
-                  label="พาเลทสมบูรณ์ (พร้อมใช้)"
+                  icon={<CheckCircle size={16} color="var(--pm-ok)" />}
+                  label="พร้อมใช้"
                   value={data.readyQty}
-                  color="text-emerald-700"
+                  sub="ยอดในคลังทุกสาขา"
+                  color="var(--pm-ok)"
                 />
                 <SectionCard
-                  icon={<Clock size={18} className="text-amber-500" />}
+                  icon={<Clock size={16} color="var(--pm-warn)" />}
                   label="ระหว่างทาง (บนรถ)"
                   value={data.pendingQty}
-                  sub="PENDING transactions"
-                  color="text-amber-700"
+                  sub="รอปลายทางกดรับ"
+                  color="var(--pm-warn)"
                 />
                 <SectionCard
-                  icon={<Wrench size={18} className="text-red-500" />}
-                  label="พาเลยเสีย / รอซ่อม"
+                  icon={<Wrench size={16} color="var(--pm-bad)" />}
+                  label="พาเลทเสีย / รอซ่อม"
                   value={data.maintenanceQty}
                   sub="คลังซ่อมบำรุง"
-                  color="text-red-700"
+                  color="var(--pm-bad)"
                 />
               </div>
             </div>
 
-            {/* Section 2: Customer Debt */}
+            {/* 2 : ยืมจากลูกค้า */}
             {data.customerDebts.length > 0 && (
               <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className={`w-1 h-5 rounded-full bg-gradient-to-b ${group.color}`} />
-                  <h3 className="text-sm font-black text-slate-700 uppercase tracking-widest">Pallet ที่ยืมจาก Customer (ยืมไม่มีค่าเช่า)</h3>
-                  <span className={`ml-auto text-xs font-black px-3 py-1 rounded-full ${group.lightColor} ${group.textColor} border`}>
-                    รวม {data.totalCustomerDebt.toLocaleString()} ตัว
-                  </span>
-                </div>
-                <button
-                  onClick={() => setShowPartnerBreakdown(!showPartnerBreakdown)}
-                  className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 rounded-2xl border border-slate-100 transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <Users size={16} className="text-slate-400" />
-                    <span className="text-sm font-bold text-slate-600">
-                      {data.customerDebts.length} รายการ แยกตามคู่ค้า
-                    </span>
-                  </div>
-                  {showPartnerBreakdown ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
-                </button>
-                {showPartnerBreakdown && (
-                  <div className="mt-2 space-y-2">
-                    {data.customerDebts.map((d, idx) => {
-                      const palletInfo = PALLET_TYPES.find(p => p.id === d.palletId);
-                      return (
-                        <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-slate-100 shadow-sm">
-                          <div>
-                            <div className="font-black text-slate-800 text-sm">{d.name}</div>
-                            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{palletInfo?.name || d.palletId}</div>
-                          </div>
-                          <div className="text-right">
-                            <span className="font-black text-slate-900">{d.qty.toLocaleString()}</span>
-                            <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                {sectionHead('ยืมจากลูกค้า (ไม่มีค่าเช่า)', <span className="pm-pill pm-p-blue pm-num">รวม {data.totalCustomerDebt.toLocaleString()} ตัว</span>)}
+                {toggleBtn(showPartnerBreakdown, () => setShowPartnerBreakdown(!showPartnerBreakdown), <Users size={16} color="var(--pm-muted)" />, `${data.customerDebts.length} รายการ แยกตามคู่ค้า`)}
+                {showPartnerBreakdown && <div className="mt-1">{data.customerDebts.map((d, idx) => debtLine(d, idx, 'ลูกค้า'))}</div>}
               </div>
             )}
 
-            {/* Section 2b: Provider Debt */}
+            {/* 2b : ยืมจากผู้ให้เช่า */}
             {data.providerDebts.length > 0 && (
               <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="w-1 h-5 rounded-full bg-gradient-to-b from-purple-500 to-purple-600" />
-                  <h3 className="text-sm font-black text-slate-700 uppercase tracking-widest">Pallet ที่ยืมจาก Provider (ยืมที่มีค่าเช่า)</h3>
-                  <span className="ml-auto text-xs font-black px-3 py-1 rounded-full bg-purple-50 text-purple-600 border border-purple-100">
-                    รวม {data.totalProviderDebt.toLocaleString()} ตัว
-                  </span>
-                </div>
-                <button
-                  onClick={() => setShowProviderBreakdown(!showProviderBreakdown)}
-                  className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 rounded-2xl border border-slate-100 transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <Package size={16} className="text-purple-400" />
-                    <span className="text-sm font-bold text-slate-600">
-                      {data.providerDebts.length} รายการ แยกตาม Provider
-                    </span>
-                  </div>
-                  {showProviderBreakdown ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
-                </button>
-                {showProviderBreakdown && (
-                  <div className="mt-2 space-y-2">
-                    {data.providerDebts.map((d, idx) => {
-                      const palletInfo = PALLET_TYPES.find(p => p.id === d.palletId);
-                      return (
-                        <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-purple-100 shadow-sm">
-                          <div>
-                            <div className="font-black text-slate-800 text-sm">{d.name}</div>
-                            <div className="text-[10px] text-purple-400 font-bold uppercase tracking-widest">PROVIDER · {palletInfo?.name || d.palletId}</div>
-                          </div>
-                          <div className="text-right">
-                            <span className="font-black text-purple-700">{d.qty.toLocaleString()}</span>
-                            <span className="text-[10px] ml-1 font-bold text-slate-400">ตัว</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                {sectionHead('ยืมจากผู้ให้เช่า (มีค่าเช่า)', <span className="pm-pill pm-p-warn pm-num">รวม {data.totalProviderDebt.toLocaleString()} ตัว</span>)}
+                {toggleBtn(showProviderBreakdown, () => setShowProviderBreakdown(!showProviderBreakdown), <Package size={16} color="var(--pm-muted)" />, `${data.providerDebts.length} รายการ แยกตามผู้ให้เช่า`)}
+                {showProviderBreakdown && <div className="mt-1">{data.providerDebts.map((d, idx) => debtLine(d, idx, 'ผู้ให้เช่า'))}</div>}
               </div>
             )}
 
-            {/* Section 3: Summary */}
-            <div className="space-y-3">
-              {/* A: พาเลทที่เราถือครอง */}
-              <div className="rounded-2xl p-5 bg-emerald-50 border-2 border-emerald-100 border-dashed">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-xs font-black uppercase tracking-widest text-emerald-700">พาเลทที่เราถือครอง (ในมือ)</div>
-                  <div className="text-2xl font-black text-emerald-700">
-                    {data.weHave.toLocaleString()}
-                    <span className="text-xs font-bold text-emerald-400 ml-1">ตัว</span>
-                  </div>
+            {/* 3 : สรุป ถือครอง − ยืม = สุทธิ */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="rounded-2xl" style={{ padding: 14, background: 'var(--pm-ok-soft)' }}>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--pm-ok)' }}>เราถือครอง (ในมือ)</span>
+                  <b className="pm-num" style={{ fontSize: 22, color: 'var(--pm-ok)' }}>{data.weHave.toLocaleString()}</b>
                 </div>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between bg-white/70 rounded-xl px-4 py-2">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle size={14} className="text-emerald-500" />
-                      <span className="text-sm font-bold text-slate-700">สต็อกในสาขา</span>
-                    </div>
-                    <span className="text-sm font-black text-slate-800">{data.accountNeo.toLocaleString()}</span>
-                  </div>
-                  {data.pendingQty > 0 && (
-                    <div className="flex items-center justify-between bg-white/70 rounded-xl px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <Clock size={14} className="text-amber-500" />
-                        <span className="text-sm font-bold text-slate-700">ระหว่างทาง (บนรถ)</span>
-                      </div>
-                      <span className="text-sm font-black text-slate-800">{data.pendingQty.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {data.maintenanceQty > 0 && (
-                    <div className="flex items-center justify-between bg-white/70 rounded-xl px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <Wrench size={14} className="text-red-500" />
-                        <span className="text-sm font-bold text-slate-700">รอซ่อม</span>
-                      </div>
-                      <span className="text-sm font-black text-slate-800">{data.maintenanceQty.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {data.scrapQty > 0 && (
-                    <div className="flex items-center justify-between bg-white/70 rounded-xl px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <Package size={14} className="text-orange-500" />
-                        <span className="text-sm font-bold text-slate-700">คลังซาก</span>
-                      </div>
-                      <span className="text-sm font-black text-slate-800">{data.scrapQty.toLocaleString()}</span>
-                    </div>
-                  )}
+                  {sumRow(<CheckCircle size={14} color="var(--pm-ok)" />, 'สต็อกในสาขา', data.accountNeo)}
+                  {data.pendingQty > 0 && sumRow(<Clock size={14} color="var(--pm-warn)" />, 'ระหว่างทาง (บนรถ)', data.pendingQty)}
+                  {data.maintenanceQty > 0 && sumRow(<Wrench size={14} color="var(--pm-bad)" />, 'รอซ่อม', data.maintenanceQty)}
+                  {data.scrapQty > 0 && sumRow(<Package size={14} color="#F97316" />, 'คลังซาก', data.scrapQty)}
                 </div>
               </div>
 
-              {/* B: ยืมจากคู่ค้าทั้งหมด */}
-              <div className="rounded-2xl p-5 bg-purple-50 border-2 border-purple-100 border-dashed">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-xs font-black uppercase tracking-widest text-purple-700">พาเลทที่ยืมมาทั้งหมด</div>
-                  <div className="text-2xl font-black text-purple-700">
-                    {data.totalBorrowed.toLocaleString()}
-                    <span className="text-xs font-bold text-purple-400 ml-1">ตัว</span>
-                  </div>
+              <div className="rounded-2xl" style={{ padding: 14, background: 'var(--pm-warn-soft)' }}>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span style={{ fontSize: 14, fontWeight: 600, color: '#8A4B00' }}>ยืมมาทั้งหมด</span>
+                  <b className="pm-num" style={{ fontSize: 22, color: '#8A4B00' }}>{data.totalBorrowed.toLocaleString()}</b>
                 </div>
                 <div className="space-y-1.5">
-                  {data.totalProviderDebt > 0 && (
-                    <div className="flex items-center justify-between bg-white/70 rounded-xl px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <Package size={14} className="text-purple-500" />
-                        <span className="text-sm font-bold text-slate-700">ยืมจาก Provider (ยืมที่มีค่าเช่า)</span>
-                      </div>
-                      <span className="text-sm font-black text-purple-700">{data.totalProviderDebt.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {data.totalCustomerDebt > 0 && (
-                    <div className="flex items-center justify-between bg-white/70 rounded-xl px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <Users size={14} className="text-indigo-500" />
-                        <span className="text-sm font-bold text-slate-700">ยืมจาก Customer (ยืมไม่มีค่าเช่า)</span>
-                      </div>
-                      <span className="text-sm font-black text-indigo-700">{data.totalCustomerDebt.toLocaleString()}</span>
-                    </div>
-                  )}
+                  {data.totalProviderDebt > 0 && sumRow(<Package size={14} color="var(--pm-warn)" />, 'จากผู้ให้เช่า (มีค่าเช่า)', data.totalProviderDebt)}
+                  {data.totalCustomerDebt > 0 && sumRow(<Users size={14} color="var(--pm-blue)" />, 'จากลูกค้า (ไม่มีค่าเช่า)', data.totalCustomerDebt)}
+                  {data.totalBorrowed === 0 && <div className="pm-sub" style={{ fontSize: 13 }}>ไม่มียอดยืม</div>}
                 </div>
               </div>
 
-              {/* C: ยอดสุทธิ (Net) */}
-              <div className={`rounded-2xl p-5 border-2 ${data.netBalance < 0 ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className={`text-xs font-black uppercase tracking-widest ${data.netBalance < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-                      ยอดสุทธิ (Net) = ถือครอง − ยืมทั้งหมด
-                    </div>
-                    <div className="text-[10px] text-slate-400 font-bold mt-1">
-                      {data.weHave.toLocaleString()} − {data.totalBorrowed.toLocaleString()} = {data.netBalance.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className={`text-3xl font-black ${data.netBalance < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
-                    {data.netBalance.toLocaleString()}
-                    <span className="text-sm font-bold text-slate-400 ml-1">ตัว</span>
-                  </div>
+              <div className="rounded-2xl" style={{ padding: 14, background: netBad ? '#FDECEA' : '#F8FAFE', border: `1px solid ${netBad ? '#F6C9C4' : '#EEF2F8'}` }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: netBad ? 'var(--pm-bad)' : 'var(--pm-navy)' }}>ยอดสุทธิ = ถือครอง − ยืมทั้งหมด</div>
+                <div className="pm-num" style={{ fontSize: 30, fontWeight: 700, color: netBad ? 'var(--pm-bad)' : 'var(--pm-ok)', lineHeight: 1.2, marginTop: 6 }}>
+                  {data.netBalance.toLocaleString()} <span className="pm-sub" style={{ fontSize: 14 }}>ตัว</span>
                 </div>
-                {data.netBalance < 0 && (
-                  <div className="flex items-center gap-2 mt-3 text-xs font-bold text-red-600 bg-red-100 rounded-xl px-3 py-2">
-                    <AlertTriangle size={14} />
+                <div className="pm-sub pm-num" style={{ fontSize: 13 }}>{data.weHave.toLocaleString()} − {data.totalBorrowed.toLocaleString()} = {data.netBalance.toLocaleString()}</div>
+                {netBad && (
+                  <div className="flex items-start gap-2 mt-2 rounded-xl px-3 py-2" style={{ background: '#fff', color: 'var(--pm-bad)', fontSize: 13 }}>
+                    <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
                     <span>ติดลบ — ใช้พาเลทมากกว่าที่มี ต้องจัดหาเพิ่มหรือเร่งเก็บคืน {Math.abs(data.netBalance).toLocaleString()} ตัว</span>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Section 4: Scrap Summary */}
+            {/* 4 : พาเลทเสีย / ซาก */}
             {(data.scrapQty > 0 || data.totalScrappedEver > 0) && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-1 h-5 rounded-full bg-gradient-to-b from-red-400 to-red-600" />
-                  <h3 className="text-sm font-black text-slate-700 uppercase tracking-widest">พาเลทเสีย / ซาก</h3>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="bg-red-50 rounded-2xl p-4 border border-red-100">
-                    <div className="text-[10px] font-black uppercase tracking-widest text-red-500 mb-1">เสียสะสม</div>
-                    <div className="text-xl font-black text-red-700">{data.totalScrappedEver.toLocaleString()} <span className="text-xs font-bold text-red-400">ตัว</span></div>
-                  </div>
-                  <div className="bg-orange-50 rounded-2xl p-4 border border-orange-100 border-dashed">
-                    <div className="text-[10px] font-black uppercase tracking-widest text-orange-500 mb-1">สต๊อกรอขายซาก</div>
-                    <div className="text-xl font-black text-orange-700">{data.scrapQty.toLocaleString()} <span className="text-xs font-bold text-orange-400">ตัว</span></div>
-                  </div>
-                  <div className="bg-blue-50 rounded-2xl p-4 border border-blue-100">
-                    <div className="text-[10px] font-black uppercase tracking-widest text-blue-500 mb-1">ขายซากแล้ว</div>
-                    <div className="text-xl font-black text-blue-700">{data.totalScrapSold.toLocaleString()} <span className="text-xs font-bold text-blue-400">ตัว</span></div>
-                    {data.totalScrapDiscarded > 0 && (
-                      <div className="text-[10px] text-slate-400 font-bold">ทิ้ง: {data.totalScrapDiscarded.toLocaleString()}</div>
-                    )}
-                  </div>
-                  <div className="bg-emerald-50 rounded-2xl p-4 border border-emerald-100">
-                    <div className="text-[10px] font-black uppercase tracking-widest text-emerald-500 mb-1">รายได้ขายซาก</div>
-                    <div className="text-xl font-black text-emerald-700">฿{data.totalScrapRevenue.toLocaleString()}</div>
-                  </div>
+              <div>
+                {sectionHead('พาเลทเสีย / ซาก')}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  {[
+                    { l: 'เสียสะสม', v: `${data.totalScrappedEver.toLocaleString()} ตัว`, c: 'var(--pm-bad)', sub: '' },
+                    { l: 'สต็อกรอขายซาก', v: `${data.scrapQty.toLocaleString()} ตัว`, c: '#C2410C', sub: '' },
+                    { l: 'ขายซากแล้ว', v: `${data.totalScrapSold.toLocaleString()} ตัว`, c: 'var(--pm-blue)', sub: data.totalScrapDiscarded > 0 ? `ทิ้ง ${data.totalScrapDiscarded.toLocaleString()} ตัว` : '' },
+                    { l: 'รายได้ขายซาก', v: `฿${data.totalScrapRevenue.toLocaleString()}`, c: 'var(--pm-ok)', sub: '' },
+                  ].map(x => (
+                    <div key={x.l} className="rounded-xl" style={{ padding: '10px 12px', background: '#F8FAFE', border: '1px solid #EEF2F8' }}>
+                      <div className="pm-sub" style={{ fontSize: 13 }}>{x.l}</div>
+                      <div className="pm-num" style={{ fontSize: 20, fontWeight: 700, color: x.c }}>{x.v}</div>
+                      {x.sub && <div className="pm-sub">{x.sub}</div>}
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
 
-            {/* Section 5: Branch Breakdown */}
+            {/* 5 : แยกตามสาขา */}
             {data.branchBreakdown.length > 0 && (
               <div>
-                <button
-                  onClick={() => setShowBranchBreakdown(!showBranchBreakdown)}
-                  className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 rounded-2xl border border-slate-100 transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <Building2 size={16} className="text-slate-400" />
-                    <span className="text-sm font-bold text-slate-600">แยกตามสาขา</span>
-                  </div>
-                  {showBranchBreakdown ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
-                </button>
+                {toggleBtn(showBranchBreakdown, () => setShowBranchBreakdown(!showBranchBreakdown), <Building2 size={16} color="var(--pm-muted)" />, 'แยกตามสาขา')}
                 {showBranchBreakdown && (
                   <div className="mt-2 overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="pm-table">
                       <thead>
-                        <tr className="bg-slate-50 border-b border-slate-100">
-                          <th className="p-3 text-left font-black text-[10px] uppercase tracking-widest text-slate-400">สาขา</th>
-                          {group.pallets.length > 1 && group.pallets.map(palletId => {
-                            const pt = PALLET_TYPES.find(p => p.id === palletId);
-                            return (
-                              <th key={palletId} className="p-3 text-center font-black text-[10px] uppercase tracking-widest text-slate-400">
-                                {pt?.name.replace('Loscam ', '') || palletId}
-                              </th>
-                            );
-                          })}
-                          <th className="p-3 text-center font-black text-[10px] uppercase tracking-widest text-slate-400">รวม</th>
+                        <tr>
+                          <th>สาขา</th>
+                          {group.pallets.length > 1 && group.pallets.map(palletId => (
+                            <th key={palletId} className="pm-r">{PALLET_SHORT[palletId] || palletId}</th>
+                          ))}
+                          <th className="pm-r">รวม</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-50">
+                      <tbody>
                         {OPERATION_BRANCHES.map(branch => {
                           const palletQtys = group.pallets.map(palletId => ({
                             palletId,
@@ -559,48 +437,23 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
                           const branchTotal = palletQtys.reduce((s, p) => s + p.qty, 0);
                           if (branchTotal === 0) return null;
                           return (
-                            <tr key={branch.id} className="hover:bg-slate-50/50 transition-colors">
-                              <td className="p-3">
-                                <div className="font-bold text-slate-800 text-xs">{branch.name}</div>
-                                <div className="text-[9px] text-slate-400 font-bold uppercase">{branch.id}</div>
-                              </td>
+                            <tr key={branch.id}>
+                              <td><b>{branch.name}</b></td>
                               {group.pallets.length > 1 && palletQtys.map(p => (
-                                <td key={p.palletId} className="p-3 text-center">
-                                  <span className={`font-black text-sm ${p.qty > 0 ? 'text-slate-900' : 'text-slate-200'}`}>
-                                    {p.qty.toLocaleString()}
-                                  </span>
-                                </td>
+                                <td key={p.palletId} className="pm-r pm-num" style={{ color: p.qty > 0 ? 'var(--pm-ink)' : '#B5BED3' }}>{p.qty.toLocaleString()}</td>
                               ))}
-                              <td className="p-3 text-center">
-                                <span className={`inline-flex items-center px-3 py-1 rounded-full font-black text-sm ${group.lightColor} ${group.textColor} border`}>
-                                  {branchTotal.toLocaleString()}
-                                </span>
-                              </td>
+                              <td className="pm-r"><b className="pm-num" style={{ color: branchTotal < 0 ? 'var(--pm-bad)' : 'var(--pm-ink)' }}>{branchTotal.toLocaleString()}</b></td>
                             </tr>
                           );
                         })}
-                        {/* maintenance row */}
                         {data.maintenanceQty > 0 && (
-                          <tr className="hover:bg-slate-50/50 transition-colors">
-                            <td className="p-3">
-                              <div className="font-bold text-red-700 text-xs">คลังซ่อมบำรุง</div>
-                              <div className="text-[9px] text-slate-400 font-bold uppercase">maintenance_stock</div>
-                            </td>
+                          <tr>
+                            <td><b style={{ color: 'var(--pm-bad)' }}>คลังซ่อมบำรุง</b></td>
                             {group.pallets.length > 1 && group.pallets.map(palletId => {
                               const qty = (stock['maintenance_stock'] as any)?.[palletId] || 0;
-                              return (
-                                <td key={palletId} className="p-3 text-center">
-                                  <span className={`font-black text-sm ${qty > 0 ? 'text-red-700' : 'text-slate-200'}`}>
-                                    {qty.toLocaleString()}
-                                  </span>
-                                </td>
-                              );
+                              return <td key={palletId} className="pm-r pm-num" style={{ color: qty > 0 ? 'var(--pm-bad)' : '#B5BED3' }}>{qty.toLocaleString()}</td>;
                             })}
-                            <td className="p-3 text-center">
-                              <span className="inline-flex items-center px-3 py-1 rounded-full font-black text-sm bg-red-50 text-red-600 border border-red-100">
-                                {data.maintenanceQty.toLocaleString()}
-                              </span>
-                            </td>
+                            <td className="pm-r"><span className="pm-pill pm-p-bad pm-num">{data.maintenanceQty.toLocaleString()}</span></td>
                           </tr>
                         )}
                       </tbody>
@@ -626,7 +479,7 @@ const PalletReportTab: React.FC<PalletReportTabProps> = ({ stock, transactions }
       });
     });
     transactions.forEach(t => {
-      if (t.status === 'PENDING') {
+      if (t.status === 'PENDING' && !t.difKind) {
         totalPending += t.qty;
       }
     });
@@ -634,43 +487,35 @@ const PalletReportTab: React.FC<PalletReportTabProps> = ({ stock, transactions }
   }, [stock, transactions]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="pm-page space-y-4">
+      {/* หัวหน้า */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tighter">Pallet Report</h1>
-          <p className="text-sm font-medium text-slate-500 mt-1">สรุปสถานะพาเลทแยกตามประเภท สาขา และคู่ค้า</p>
+          <h1 style={{ fontSize: 24, fontWeight: 600, color: 'var(--pm-navy)' }}>รายงานพาเลท</h1>
+          <p className="pm-sub" style={{ fontSize: 14 }}>สรุปสถานะพาเลทแยกตามชนิด สาขา และคู่ค้า</p>
         </div>
-        <div className="flex items-center gap-3 bg-white px-5 py-3 rounded-2xl border border-slate-100 shadow-sm">
-          <TrendingUp size={18} className="text-blue-600" />
+        <div className="pm-card flex items-center gap-3" style={{ padding: '12px 16px' }}>
+          <div className="pm-ic-blue" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center', flex: 'none' }}><TrendingUp size={20} /></div>
           <div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">รวมพาเลททุกชนิด (Fleet)</div>
-            <div className="text-2xl font-black text-slate-900">{summary.totalAll.toLocaleString()} <span className="text-sm font-bold text-slate-400">ตัว</span></div>
-            <div className="flex gap-3 text-[10px] font-bold text-slate-400 mt-0.5">
-              <span>ในสาขา: {summary.totalConfirmed.toLocaleString()}</span>
-              {summary.totalPending > 0 && <span className="text-amber-500">บนรถ: {summary.totalPending.toLocaleString()}</span>}
+            <div className="pm-sub" style={{ fontSize: 13 }}>รวมพาเลททุกชนิด</div>
+            <div className="pm-num" style={{ fontSize: 24, fontWeight: 700, color: 'var(--pm-ink)', lineHeight: 1.2 }}>{summary.totalAll.toLocaleString()} <span className="pm-sub" style={{ fontSize: 14 }}>ตัว</span></div>
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              <span className="pm-pill" style={{ background: '#F3F6FB', color: 'var(--pm-muted)', fontSize: 12, padding: '1px 8px' }}>ในสาขา {summary.totalConfirmed.toLocaleString()}</span>
+              {summary.totalPending > 0 && <span className="pm-pill pm-p-warn" style={{ fontSize: 12, padding: '1px 8px' }}>บนรถ {summary.totalPending.toLocaleString()}</span>}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-wrap gap-3 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          <CheckCircle size={14} className="text-emerald-500" /> พาเลทสมบูรณ์ = stock ในสาขา (ไม่รวม pending)
-        </div>
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          <Clock size={14} className="text-amber-500" /> หมุนเวียน = PENDING transactions
-        </div>
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          <Wrench size={14} className="text-red-500" /> รอซ่อม = คลังซ่อมบำรุง
-        </div>
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          <Users size={14} className="text-indigo-500" /> Customer Debt = ยอดที่ลูกค้ายืมอยู่
-        </div>
+      {/* คำอธิบาย */}
+      <div className="pm-card flex flex-wrap gap-x-5 gap-y-2" style={{ padding: '12px 16px', fontSize: 13, color: 'var(--pm-muted)' }}>
+        <span className="flex items-center gap-1.5"><CheckCircle size={14} color="var(--pm-ok)" /> พร้อมใช้ = ยอดในคลังสาขา (ไม่รวมระหว่างทาง)</span>
+        <span className="flex items-center gap-1.5"><Clock size={14} color="var(--pm-warn)" /> ระหว่างทาง = ส่งแล้ว รอปลายทางรับ</span>
+        <span className="flex items-center gap-1.5"><Wrench size={14} color="var(--pm-bad)" /> รอซ่อม = คลังซ่อมบำรุง</span>
+        <span className="flex items-center gap-1.5"><Users size={14} color="var(--pm-blue)" /> ยืมจากลูกค้า = ยอดคงค้างกับลูกค้า (ไม่มีค่าเช่า)</span>
       </div>
 
-      {/* Report Groups */}
+      {/* รายงานแต่ละชนิด */}
       {PALLET_GROUPS.map(group => (
         <PalletGroupReport
           key={group.id}

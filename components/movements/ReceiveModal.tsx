@@ -83,8 +83,8 @@ const ReceiveModal: React.FC<ReceiveModalProps> = ({ isOpen, onClose, group, onC
             }
         }
 
+        // ไม่ปิดหน้าต่างก่อนบันทึกเสร็จ : หน้าแม่ปิดให้เมื่อบันทึกสำเร็จ (ล้มเหลว = ยังแก้ต่อได้)
         onConfirm(adjustedItems);
-        onClose();
     };
 
     return (
@@ -113,7 +113,7 @@ const ReceiveModal: React.FC<ReceiveModalProps> = ({ isOpen, onClose, group, onC
                         <AlertTriangle className="shrink-0" size={24} />
                         <div className="text-sm">
                             <p className="font-bold mb-1">คำแนะนำการรับสินค้า</p>
-                            <p className="opacity-90">หากพบสินค้าไม่ตรงประเภท สามารถกด "แยกรายการ" เพื่อระบุจำนวนตามประเภทที่ได้รับจริงได้</p>
+                            <p className="opacity-90">ใส่จำนวนที่รับจริง · ไม่ตรงชนิดกด "แยกรายการ" · ส่วนที่ขาด / เกิน / ผิดชนิด ระบบส่งไป "รอตรวจสอบ" ให้ Admin ปิดเรื่อง (ไม่คืนต้นทางเอง)</p>
                         </div>
                     </div>
 

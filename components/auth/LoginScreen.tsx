@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { UserIcon, Lock, ShieldCheck, LogIn, X, Loader2 } from 'lucide-react';
-import BrandLogo from '../common/BrandLogo';
+import { UserRound, Lock, LogIn, X, Loader2, Eye, EyeOff, ChevronDown, ShieldCheck } from 'lucide-react';
 import { User } from '../../types';
 import { AUTHORIZED_USERS } from '../../constants';
 import { signIn, LoginError } from '../../services/authService';
@@ -13,9 +12,19 @@ interface LoginScreenProps {
     isDarkMode?: boolean;
 }
 
-const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onClose, isModal, isDarkMode = true }) => {
+/**
+ * หน้าเข้าสู่ระบบ — ออกแบบใหม่ตามโลโก้บริษัท (แผนพัฒนา D9 · 2 ธ.ค. 69)
+ * สีจากโลโก้ : น้ำเงินเข้ม #0B1F5E · น้ำเงิน #0A4FE0 · ทอง #E0A100 / #F5C518
+ * โลโก้เต็มวางบนพื้นขาว (คำว่า LOGISTICS & TRANSPORT สีเข้มจะกลืนกับพื้นน้ำเงิน)
+ * การตรวจรหัสยังเหมือนเดิมทุกอย่าง (Firebase Authentication)
+ */
+const NAVY = '#0B1F5E';
+const BLUE = '#0A4FE0';
+
+const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onClose, isModal }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     // รอ Firebase ยืนยันสถานะ — ถ้าผ่านแล้ว App จะเปลี่ยนหน้าเอง (หน้านี้ถูกถอดออก)
@@ -40,6 +49,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onClose, isModal, is
             setIsLoading(false);
             return;
         }
+        if (!password) {
+            setError('กรุณาใส่รหัสผ่าน');
+            setIsLoading(false);
+            return;
+        }
 
         // ตรวจรหัสที่ Firebase Authentication — ไม่มีรหัสผ่านในไฟล์เว็บ
         // สิทธิ์ที่ได้มาจากบัตรผ่าน ไม่ใช่จากรายชื่อในโค้ด
@@ -60,177 +74,149 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onClose, isModal, is
         }
     };
 
+    const fieldBase = 'w-full h-14 rounded-2xl border-[1.5px] border-slate-200 bg-white text-slate-900 text-base font-medium outline-none transition-all focus:border-[#1E6BFF] focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50';
+
     return (
-        <div className={`
-            ${isModal
+        <div
+            className={isModal
                 ? 'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xl'
-                : 'min-h-screen flex items-center justify-center p-4 md:p-6 bg-slate-950'}
-            transition-all duration-500
-        `}>
-            {/* Ambient Background Glows */}
-            <div className="fixed inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 blur-[120px] rounded-full" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/10 blur-[120px] rounded-full" />
-            </div>
+                : 'min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden'}
+            style={isModal ? undefined : { background: `linear-gradient(160deg, ${NAVY} 0%, #123A9C 62%, #1B4FC4 100%)`, fontFamily: "'Kanit', sans-serif" }}
+        >
+            {/* ลายพื้นหลังโค้งสีทองบาง ๆ (ตามเส้นทองของโลโก้) */}
+            {!isModal && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+                    <div className="absolute -top-40 -right-40 w-[28rem] h-[28rem] rounded-full border-[3px] border-[#F5C518]/25" />
+                    <div className="absolute -bottom-48 -left-40 w-[32rem] h-[32rem] rounded-full border-[3px] border-white/10" />
+                </div>
+            )}
 
             <motion.div
-                initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                className="w-full max-w-md relative z-10"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="w-full max-w-[420px] relative z-10"
             >
-                <div className={`
-                    p-8 md:p-12 rounded-[3rem] border backdrop-blur-3xl relative overflow-hidden transition-all duration-500
-                    ${isDarkMode
-                        ? 'bg-slate-900/40 border-white/5 shadow-[0_32px_80px_-16px_rgba(0,0,0,0.5)]'
-                        : 'bg-white/80 border-slate-200 shadow-2xl'}
-                `}>
-                    {/* Interior decorative elements */}
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-blue-500/50 to-transparent" />
+                <div className="bg-white rounded-[28px] shadow-[0_24px_60px_-12px_rgba(6,21,69,0.55)] overflow-hidden" style={{ fontFamily: "'Kanit', sans-serif" }}>
+                    {/* แถบทองบนสุด */}
+                    <div className="h-1.5" style={{ background: 'linear-gradient(90deg, #E0A100, #F5C518, #E0A100)' }} />
 
                     {isModal && onClose && (
                         <button
                             onClick={onClose}
-                            title="Close Login"
-                            className={`
-                                absolute top-8 right-8 p-2 rounded-full transition-all cursor-pointer active:scale-90
-                                ${isDarkMode ? 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}
-                            `}
+                            title="ปิด"
+                            className="absolute top-5 right-5 w-10 h-10 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center"
                         >
                             <X size={20} />
                         </button>
                     )}
 
-                    <div className="text-center mb-12">
-                        <motion.div
-                            initial={{ y: -20, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            transition={{ delay: 0.2 }}
-                            className="flex justify-center mb-8"
-                        >
-                            <div className="relative group">
-                                <div className="absolute inset-0 bg-blue-500/20 blur-2xl rounded-full group-hover:bg-blue-500/30 transition-all duration-500" />
-                                <BrandLogo className="w-24 h-24 md:w-28 relative z-10 shadow-2xl rounded-[2rem] border-4 border-white/5" />
-                            </div>
-                        </motion.div>
-
-                        <h1 className={`text-3xl font-black tracking-tight mb-3 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-                            Access Terminal
-                        </h1>
-                        <p className={`text-sm font-medium tracking-wide ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Neo Siam Logistics • PMS Enterprise
-                        </p>
-                    </div>
-
-                    <form onSubmit={handleSubmit} className="space-y-8">
-                        <div className="space-y-3">
-                            <label className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] ml-1 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>
-                                <UserIcon size={12} className="text-blue-500" />
-                                Station Identity
-                            </label>
-                            <div className="relative">
-                                <select
-                                    value={username}
-                                    onChange={(e) => setUsername(e.target.value)}
-                                    disabled={isLoading}
-                                    title="Choose User Role"
-                                    className={`
-                                        w-full px-6 py-5 rounded-2xl font-bold transition-all cursor-pointer appearance-none border
-                                        ${isDarkMode
-                                            ? 'bg-white/5 border-white/5 text-slate-100 focus:border-blue-500/50 focus:bg-white/10'
-                                            : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500'}
-                                    `}
-                                    required
-                                >
-                                    <option className="text-slate-900" value="" disabled>Select User Role</option>
-                                    {AUTHORIZED_USERS.map(user => (
-                                        <option className="text-slate-900" key={user.username} value={user.username}>
-                                            {user.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <div className="absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="space-y-3">
-                            <label className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] ml-1 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>
-                                <Lock size={12} className="text-blue-500" />
-                                Security Token
-                            </label>
-                            <input
-                                type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                disabled={isLoading}
-                                className={`
-                                    w-full px-6 py-5 rounded-2xl font-bold transition-all border
-                                    ${isDarkMode
-                                        ? 'bg-white/5 border-white/5 text-white placeholder:text-slate-600 focus:border-blue-500/50 focus:bg-white/10'
-                                        : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-300 focus:border-blue-500'}
-                                `}
-                                placeholder="••••••••"
-                                required
+                    <div className="px-6 sm:px-8 pt-8 pb-7">
+                        <div className="flex justify-center">
+                            <img
+                                src="/brand/neo-siam-logo.png"
+                                alt="NEO SIAM Logistics & Transport"
+                                className="w-[230px] max-w-full h-auto select-none"
+                                draggable={false}
                             />
                         </div>
-
-                        <AnimatePresence>
-                            {error && (
-                                <motion.div
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    exit={{ opacity: 0, height: 0 }}
-                                    className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-[11px] font-bold text-red-500 flex items-center gap-2"
-                                >
-                                    <X size={14} className="flex-shrink-0" />
-                                    {error}
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-
-                        <motion.button
-                            whileHover={!isLoading ? { scale: 1.02 } : {}}
-                            whileTap={!isLoading ? { scale: 0.98 } : {}}
-                            disabled={isLoading}
-                            type="submit"
-                            className={`
-                                w-full py-5 rounded-2xl font-black text-xs uppercase tracking-[0.25em] transition-all shadow-2xl flex items-center justify-center gap-3 cursor-pointer
-                                ${isLoading
-                                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                    : 'bg-blue-600 text-white hover:bg-blue-500 shadow-blue-600/20'}
-                            `}
-                        >
-                            {isLoading ? (
-                                <Loader2 size={18} className="animate-spin" />
-                            ) : (
-                                <>
-                                    <LogIn size={18} className="drop-shadow-lg" />
-                                    AUTHENTICATE
-                                </>
-                            )}
-                        </motion.button>
-                    </form>
-
-                    <div className="mt-12 text-center">
-                        <div className={`
-                            inline-flex items-center gap-3 px-5 py-2.5 rounded-full border text-[10px] font-black uppercase tracking-widest
-                            ${isDarkMode ? 'bg-white/5 border-white/5 text-slate-500' : 'bg-slate-50 border-slate-100 text-slate-400'}
-                        `}>
-                            <ShieldCheck size={14} className="text-blue-500" />
-                            PROV: NSL-PMS SECURE LAYER v3
+                        <div className="mt-5 text-center">
+                            <h1 className="text-[26px] leading-tight font-semibold" style={{ color: NAVY }}>ระบบบริหารพาเลท</h1>
+                            <p className="mt-1 text-sm text-slate-500">บริษัท นีโอสยาม โลจิสติกส์ แอนด์ ทรานสปอร์ต จำกัด</p>
                         </div>
+                        <div className="mx-auto mt-5 mb-6 h-[3px] w-16 rounded-full" style={{ background: '#E0A100' }} />
+
+                        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+                            <div>
+                                <label htmlFor="login-user" className="block mb-2 text-sm font-medium text-slate-600">บัญชีผู้ใช้ (สาขา)</label>
+                                <div className="relative">
+                                    <UserRound size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#0A4FE0] pointer-events-none" />
+                                    <select
+                                        id="login-user"
+                                        name="username"
+                                        value={username}
+                                        onChange={(e) => { setUsername(e.target.value); setError(''); }}
+                                        disabled={isLoading}
+                                        className={`${fieldBase} pl-12 pr-11 appearance-none cursor-pointer ${username ? '' : 'text-slate-400'}`}
+                                    >
+                                        <option value="" disabled>เลือกบัญชีผู้ใช้</option>
+                                        {AUTHORIZED_USERS.map(user => (
+                                            <option className="text-slate-900" key={user.username} value={user.username}>
+                                                {user.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown size={20} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label htmlFor="login-pass" className="block mb-2 text-sm font-medium text-slate-600">รหัสผ่าน</label>
+                                <div className="relative">
+                                    <Lock size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#0A4FE0] pointer-events-none" />
+                                    <input
+                                        id="login-pass"
+                                        name="password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        value={password}
+                                        onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                                        disabled={isLoading}
+                                        autoComplete="current-password"
+                                        className={`${fieldBase} pl-12 pr-14 placeholder:text-slate-300`}
+                                        placeholder="กรอกรหัสผ่าน"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(v => !v)}
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-50"
+                                        aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                                        title={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                                    >
+                                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <AnimatePresence>
+                                {error && (
+                                    <motion.div
+                                        initial={{ opacity: 0, height: 0 }}
+                                        animate={{ opacity: 1, height: 'auto' }}
+                                        exit={{ opacity: 0, height: 0 }}
+                                        className="px-4 py-3 rounded-2xl bg-red-50 border border-red-100 text-sm font-medium text-red-600 flex items-center gap-2"
+                                        role="alert"
+                                    >
+                                        <X size={16} className="flex-shrink-0" />
+                                        {error}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+
+                            <button
+                                disabled={isLoading}
+                                type="submit"
+                                className="w-full h-14 rounded-2xl text-white text-lg font-semibold flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed"
+                                style={{ background: `linear-gradient(180deg, #1E6BFF, ${BLUE})`, boxShadow: '0 10px 24px -8px rgba(10,79,224,0.55)' }}
+                            >
+                                {isLoading ? (
+                                    <><Loader2 size={22} className="animate-spin" /> กำลังเข้าสู่ระบบ…</>
+                                ) : (
+                                    <><LogIn size={22} /> เข้าสู่ระบบ</>
+                                )}
+                            </button>
+                        </form>
+                    </div>
+
+                    <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-500">
+                        <ShieldCheck size={15} className="text-[#0A4FE0]" />
+                        ใช้งานเฉพาะพนักงานที่ได้รับอนุญาต
                     </div>
                 </div>
 
-                <motion.p
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 0.4 }}
-                    transition={{ delay: 1 }}
-                    className="mt-10 text-center text-[10px] font-black text-slate-200 uppercase tracking-[0.4em]"
-                >
-                    Authorized Personnel Only
-                </motion.p>
+                {!isModal && (
+                    <p className="mt-6 text-center text-xs text-white/60" style={{ fontFamily: "'Kanit', sans-serif" }}>
+                        © NEO SIAM Logistics &amp; Transport
+                    </p>
+                )}
             </motion.div>
         </div>
     );

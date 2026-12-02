@@ -151,32 +151,33 @@ export const AuditToolsPanel: React.FC<AuditToolsPanelProps> = ({ userName }) =>
     };
 
     return (
-        <div className={`p-6 rounded-3xl border shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${isFrozen ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100'}`}>
-            <div className="flex items-start gap-4">
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-lg shrink-0 ${isFrozen ? 'bg-amber-500' : 'bg-slate-900'}`}>
+        <div className="pm-card flex flex-col lg:flex-row lg:items-center gap-4" style={{ padding: 16, ...(isFrozen ? { background: 'var(--pm-warn-soft)', borderColor: '#F5D3A3' } : {}) }}>
+            <div className="flex items-start gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={isFrozen ? { background: 'var(--pm-warn)', color: '#fff' } : { background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' }}>
                     <ClipboardCheck size={22} />
                 </div>
-                <div>
-                    <h3 className="font-black text-slate-900">เครื่องมือตรวจนับสต็อก (Audit)</h3>
+                <div className="min-w-0">
+                    <h3 className="pm-h">เครื่องมือวันตรวจนับสต็อก</h3>
                     {isFrozen ? (
-                        <p className="text-xs font-bold text-amber-700 mt-1">
+                        <p className="text-[13px] font-medium mt-0.5" style={{ color: 'var(--pm-warn)' }}>
                             กำลังตรวจนับ — ปิดรับการบันทึกถึงเวลา {formatTime(freeze!.until)} น. (เปิดโดย {freeze!.by})
                             {freeze!.note ? ` · ${freeze!.note}` : ''}
                         </p>
                     ) : (
-                        <p className="text-xs font-bold text-slate-400 mt-1">
-                            วันตรวจ: เปิดโหมดตรวจนับ ➔ ส่งออกข้อมูล ณ เวลาตัดยอด ➔ นับและกระทบยอด ➔ ปิดโหมด
+                        <p className="pm-sub mt-0.5" style={{ fontSize: 13 }}>
+                            วันตรวจ : เปิดโหมดตรวจนับ → ส่งออกข้อมูล ณ เวลาตัดยอด → นับและกระทบยอด → ปิดโหมด
                         </p>
                     )}
                 </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row gap-2 lg:ml-auto">
                 {isFrozen ? (
                     <button
                         onClick={handleStopFreeze}
                         disabled={isBusy}
-                        className="px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-2 disabled:opacity-50"
+                        className="pm-btn pm-btn-primary"
+                        style={{ minHeight: 44, fontSize: 15 }}
                     >
                         <Unlock size={16} /> ปิดโหมดและเปิดระบบ
                     </button>
@@ -184,7 +185,8 @@ export const AuditToolsPanel: React.FC<AuditToolsPanelProps> = ({ userName }) =>
                     <button
                         onClick={handleStartFreeze}
                         disabled={isBusy}
-                        className="px-4 py-2.5 rounded-xl text-xs font-black bg-amber-500 text-white hover:bg-amber-600 transition-all flex items-center gap-2 disabled:opacity-50"
+                        className="pm-btn pm-btn-gold"
+                        style={{ minHeight: 44, fontSize: 15 }}
                     >
                         <Lock size={16} /> เปิดโหมดตรวจนับ
                     </button>
@@ -192,9 +194,10 @@ export const AuditToolsPanel: React.FC<AuditToolsPanelProps> = ({ userName }) =>
                 <button
                     onClick={handleExportCutoff}
                     disabled={isBusy}
-                    className="px-4 py-2.5 rounded-xl text-xs font-black bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center gap-2 disabled:opacity-50"
+                    className="pm-btn pm-btn-ghost"
+                    style={{ minHeight: 44, fontSize: 15 }}
                 >
-                    <FileSpreadsheet size={16} /> ส่งออกข้อมูล ณ เวลาตัดยอด
+                    <FileSpreadsheet size={16} style={{ color: 'var(--pm-ok)' }} /> ส่งออกข้อมูล ณ เวลาตัดยอด
                 </button>
             </div>
         </div>

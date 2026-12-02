@@ -3,7 +3,27 @@ import { BranchId, Transaction, TransactionType, PalletId, User } from '../types
 import { useStock } from '../contexts/StockContext';
 // @ts-ignore
 import Swal from 'sweetalert2';
-import { AUTOMATION_RULES, EXTERNAL_PARTNERS, BRANCHES } from '../constants';
+import { EXTERNAL_PARTNERS, BRANCHES } from '../constants';
+import { checkMovement } from '../utils/movementRules';
+import { bangkokDate } from '../utils/ledger';
+
+/** ถามเหตุผลการยกเลิก (บังคับ ≥ 5 ตัวอักษร) คืน null เมื่อไม่ยกเลิก */
+export const askCancelReason = async (docNo: string): Promise<string | null> => {
+    const result = await Swal.fire({
+        title: 'ยืนยันการยกเลิกเอกสาร?',
+        html: `ยกเลิก <b>${docNo}</b> ทั้งใบ · ยอดสต็อกจะถูกคืนอัตโนมัติ<br/><small>ใบรับซีโน่ที่ NW : ใบคืนอัตโนมัติถูกยกเลิกไปพร้อมกัน</small>`,
+        icon: 'warning',
+        input: 'text',
+        inputPlaceholder: 'เหตุผลการยกเลิก เช่น บันทึกผิดสาขา',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'ยกเลิกเอกสาร',
+        cancelButtonText: 'ไม่ยกเลิก',
+        inputValidator: (v: string) => ((v || '').trim().length < 5 ? 'กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร' : undefined),
+    });
+    return result.isConfirmed ? String(result.value).trim() : null;
+};
 
 // Double-Deduction Alert: เวลาที่ตรวจสอบการทำรายการซ้ำ (1 นาที = 60000ms)
 const DUPLICATE_CHECK_WINDOW_MS = 60000;
@@ -15,7 +35,12 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
     const [mode, setMode] = useState<'standard' | 'quick'>('standard');
     const [transactionType, setTransactionType] = useState<TransactionType>('IN');
     const [target, setTarget] = useState('');
-    const [transactionDate, setTransactionDate] = useState(new Date().toISOString().split('T')[0]);
+    // วันที่เอกสารตามเวลาไทย (เดิมใช้เวลาสากล 00:00–06:59 น. ขึ้นวันก่อนหน้า)
+    const [transactionDate, setTransactionDateRaw] = useState(bangkokDate());
+    // ผู้ใช้ไม่ได้เลือกวันเอง = ใช้วันนี้ตอนกดบันทึก (เปิดหน้าค้างข้ามเที่ยงคืนแล้วบันทึกได้)
+    const dateTouched = React.useRef(false);
+    const setTransactionDate = (d: string) => { dateTouched.current = true; setTransactionDateRaw(d); };
+    const effectiveDate = () => (dateTouched.current ? transactionDate : bangkokDate());
     const [referenceDocNo, setReferenceDocNo] = useState('');
     const [items, setItems] = useState<{ palletId: PalletId | ''; qty: string }[]>([
         { palletId: '', qty: '' }
@@ -60,14 +85,15 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
 
         const sorted = [...transactions].sort((a, b) => b.id - a.id);
 
-        const cancelledDocNos = new Set(
-            transactions.filter(t => t.status === 'CANCELLED').map(t => t.docNo).filter(Boolean)
-        );
+        // เลขเอกสารเก่าซ้ำกันได้ จึงแยกใบด้วย เลข + เวลาสร้าง + ต้นทาง + ปลายทาง (ตรงกับตอนรับ / ยกเลิก)
+        const docKey = (t: Transaction) => t.docNo ? `${t.docNo}|${t.date}|${t.source}|${t.dest}` : `UNKNOWN-${t.id}`;
+        // ใบเก่าที่ถูกยกเลิกไม่ครบทุกแถว : ซ่อนแถวที่เหลือจากรายการรอรับ (เทียบทั้งเอกสาร ไม่ใช่เลขอย่างเดียว)
+        const cancelledDocs = new Set(transactions.filter(t => t && t.status === 'CANCELLED' && t.docNo).map(docKey));
 
         sorted.forEach(tx => {
-            const docNo = tx.docNo || `UNKNOWN-${tx.id}`;
+            const docNo = docKey(tx);
 
-            if (tx.dest === selectedBranch && tx.status === 'PENDING' && !cancelledDocNos.has(tx.docNo)) {
+            if (tx.dest === selectedBranch && tx.status === 'PENDING' && !tx.difKind && !cancelledDocs.has(docNo)) {
                 if (!pGroups[docNo]) pGroups[docNo] = [];
                 pGroups[docNo].push(tx);
             }
@@ -138,7 +164,7 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
                 title: 'ระบบกำลังโหลดข้อมูล',
                 text: 'ระบบกำลังโหลดข้อมูลประวัติ กรุณารอสักครู่แล้วลองใหม่',
                 confirmButtonText: 'เข้าใจแล้ว',
-                confirmButtonColor: '#3085d6',
+                confirmButtonColor: '#0A4FE0',
             });
             return;
         }
@@ -149,7 +175,7 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
                 title: 'ข้อมูลไม่ครบถ้วน',
                 text: 'กรุณาเลือกปลายทาง/ต้นทาง',
                 confirmButtonText: 'เข้าใจแล้ว',
-                confirmButtonColor: '#3085d6',
+                confirmButtonColor: '#0A4FE0',
             });
             return;
         }
@@ -161,78 +187,31 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
                 title: 'ข้อมูลไม่ครบถ้วน',
                 text: 'กรุณาระบุจำนวนและประเภทพาเลทอย่างน้อย 1 รายการ',
                 confirmButtonText: 'เข้าใจแล้ว',
-                confirmButtonColor: '#3085d6',
+                confirmButtonColor: '#0A4FE0',
             });
             return;
         }
 
-        // Dynamic Branch Restriction Check using Partner's branchRestriction config
-        const targetPartner = EXTERNAL_PARTNERS.find(p => p.id === target);
-        if (targetPartner?.branchRestriction) {
-            const restriction = transactionType === 'IN' 
-                ? targetPartner.branchRestriction.in 
-                : targetPartner.branchRestriction.out;
-            
-            let isAllowed = false;
-            if (restriction === 'all') {
-                isAllowed = true;
-            } else if (restriction === 'none') {
-                isAllowed = false;
-            } else if (Array.isArray(restriction)) {
-                isAllowed = restriction.includes(selectedBranch);
-            }
-
-            if (!isAllowed) {
-                const actionText = transactionType === 'IN' ? 'รับเข้าจาก' : 'จ่ายออกไป';
-                const allowedBranches = Array.isArray(restriction) 
-                    ? restriction.map(b => BRANCHES.find(br => br.id === b)?.name || b).join(', ')
-                    : 'ไม่มีสาขาที่อนุญาต';
-                
-                Swal.fire({
-                    icon: 'error',
-                    title: 'ไม่สามารถทำรายการได้',
-                    text: `การ${actionText} ${targetPartner.name} สามารถทำได้ที่: ${allowedBranches}`,
-                    confirmButtonText: 'รับทราบ',
-                    confirmButtonColor: '#d33',
-                });
-                return;
-            }
-        }
-
-        const datePart = transactionDate.replace(/-/g, '');
         const actualSource = transactionType === 'IN' ? target : selectedBranch;
         const actualDest = transactionType === 'IN' ? selectedBranch : target;
-        const isSourceBranch = BRANCHES.some(b => b.id === actualSource);
-        const isDestBranch = BRANCHES.some(b => b.id === actualDest);
-        const prefix = (isSourceBranch && isDestBranch) ? 'INT' : (!isSourceBranch && isDestBranch ? 'EXT-IN' : 'EXT-OUT');
-        const existingDocNos = Array.from(new Set(transactions
-            .filter(t => t.docNo && t.docNo.startsWith(`${prefix}-${datePart}`))
-            .map(t => t.docNo)));
-        const running = (existingDocNos.length + 1).toString().padStart(3, '0');
-        const docNo = `${prefix}-${datePart}-${running}`;
 
-        // Version 2.0.0 Automation Logic - Auto-Confirm OUT only (IN always requires manual confirm)
-        let status: 'PENDING' | 'COMPLETED' = 'PENDING';
-
-        // Only OUT transactions can be auto-confirmed
-        if (transactionType === 'OUT') {
-            // Sai 3 Auto Confirm (ล่ำสูง, UFC, Loxley, โคพี่, HI-Q)
-            if (selectedBranch === 'sai3' && AUTOMATION_RULES.sai3.partnersWithAutoFlow.includes(target)) {
-                status = 'COMPLETED';
-            }
-            // Hub NW Auto Confirm (HI-Q) — เปิดให้ศูนย์ฯ นครสวรรค์ทำได้เหมือนสาย 3
-            if (selectedBranch === 'hub_nw' && AUTOMATION_RULES.hub_nw.partnersWithAutoFlow?.includes(target)) {
-                status = 'COMPLETED';
-            }
-            // All Branches Auto Confirm (Sino)
-            if (AUTOMATION_RULES.allBranches?.partnersWithAutoFlow?.includes(target)) {
-                status = 'COMPLETED';
-            }
-            // Loscam Main: Auto-Confirm OUT only (to loscam_wangnoi at hub_nw)
-            if (target === 'loscam_wangnoi' && selectedBranch === 'hub_nw') {
-                status = 'COMPLETED';
-            }
+        // กติกาคู่ค้า × สาขา × ชนิด จากทะเบียนเดียว (utils/movementRules.ts)
+        const ruleError = checkMovement({ source: actualSource, dest: actualDest, palletIds: validItems.map(i => i.palletId as PalletId) });
+        if (ruleError) {
+            Swal.fire({
+                icon: 'error',
+                title: 'ไม่สามารถทำรายการได้',
+                text: ruleError,
+                confirmButtonText: 'รับทราบ',
+                confirmButtonColor: '#d33',
+            });
+            return;
         }
+
+        // เลขเอกสารออกตอนบันทึก (จากข้อมูลสด ไม่ซ้ำ) · สถานะ : โอนระหว่างสาขา = รอรับ, เกี่ยวกับคู่ค้า = เสร็จทันที
+        const docNo = '(ออกเลขตอนบันทึก)';
+        const status: 'PENDING' | 'COMPLETED' =
+            BRANCHES.some(b => b.id === actualSource) && BRANCHES.some(b => b.id === actualDest) ? 'PENDING' : 'COMPLETED';
 
         const srcPartner = EXTERNAL_PARTNERS.find(p => p.id === (transactionType === 'IN' ? target : selectedBranch));
         const dstPartner = EXTERNAL_PARTNERS.find(p => p.id === (transactionType === 'IN' ? selectedBranch : target));
@@ -256,7 +235,7 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
                 qty: parseInt(i.qty)
             })),
             docNo,
-            date: transactionDate,
+            date: effectiveDate(),
             referenceDocNo,
             status,
             ...transportInfo
@@ -300,7 +279,7 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
                 confirmButtonText: 'ยืนยันบันทึก',
                 cancelButtonText: 'ยกเลิก',
                 confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
+                cancelButtonColor: '#64748b',
             });
 
             if (!result.isConfirmed) {
@@ -310,34 +289,17 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
 
         try {
             setIsProcessing(true);
-            await addMovementBatch(data);
-
-            // Handle Secondary Auto-Transaction (NW Case) - Sino only
-            if (selectedBranch === 'hub_nw' && data.type === 'IN') {
-                const nwRules = AUTOMATION_RULES.hub_nw;
-                let autoOutDest = '';
-
-                // Only Sino has auto-transaction, Loscam Main does NOT
-                if (data.source === nwRules.sino.provider) {
-                    autoOutDest = nwRules.sino.autoDispatchAs;
-                }
-
-                if (autoOutDest) {
-                    const autoOutData = {
-                        ...data,
-                        type: 'OUT',
-                        source: 'hub_nw',
-                        dest: autoOutDest,
-                        docNo: data.docNo + '-AUTO',
-                        note: `Auto-generated from ${data.docNo}`,
-                        status: 'COMPLETED' // Auto out is usually immediate
-                    };
-                    await addMovementBatch(autoOutData);
-                }
-            }
+            // ใบรับซีโน่ที่ NW : ใบคืนอัตโนมัติบันทึกในคำสั่งเดียวกัน (ทำที่ StockContext ทุกหน้า)
+            const savedDocNo = await addMovementBatch({
+                type: data.type, source: data.source, dest: data.dest, items: data.items, date: data.date,
+                carRegistration: data.carRegistration, vehicleType: data.vehicleType, driverName: data.driverName,
+                transportCompany: data.transportCompany, referenceDocNo: data.referenceDocNo, note: data.note,
+            });
+            if (!savedDocNo) return; // ผู้ใช้กดยกเลิกตอนถามชื่อผู้ทำ — ไม่ได้บันทึก
 
             setTarget('');
-            setTransactionDate(new Date().toISOString().split('T')[0]);
+            dateTouched.current = false;
+            setTransactionDateRaw(bangkokDate());
             setReferenceDocNo('');
             setItems([{ palletId: '', qty: '' }]);
             setTransportInfo({
@@ -353,8 +315,8 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
             Swal.fire({
                 icon: 'success',
                 title: 'บันทึกสำเร็จ!',
-                text: 'รายการเคลื่อนย้ายถูกบันทึกเรียบร้อยแล้ว',
-                timer: 1500,
+                html: `เลขที่เอกสาร <b>${savedDocNo}</b>`,
+                timer: 2500,
                 showConfirmButton: false
             });
         } catch (error: any) {
@@ -428,35 +390,26 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
     ) => {
         if (!partnerId || !palletId || qty <= 0) return;
 
-        // Rule for Sino: OUT only at hub_nw
-        if (type === 'OUT' && partnerId === 'sino' && selectedBranch !== 'hub_nw') {
+        // กติกาจากทะเบียนเดียว (เดิมหน้านี้ใช้กติกาซีโน่ "NW เท่านั้น" ไม่ตรงกับหน้าอื่น)
+        const ruleError = checkMovement({
+            source: type === 'IN' ? partnerId : selectedBranch,
+            dest: type === 'IN' ? selectedBranch : partnerId,
+            palletIds: [palletId],
+        });
+        if (ruleError) {
             Swal.fire({
                 icon: 'error',
                 title: 'ไม่สามารถทำรายการได้',
-                text: 'การคืนพาเลทให้ Sino สามารถทำได้ที่สาขานครสวรรค์ (Hub NW) เท่านั้น',
+                text: ruleError,
                 confirmButtonText: 'รับทราบ',
                 confirmButtonColor: '#d33',
             });
             return;
         }
 
-        const transactionDate = additionalData?.date || new Date().toISOString().split('T')[0];
-        const datePart = transactionDate.replace(/-/g, '');
-        const prefix = type === 'IN' ? 'QL-IN' : 'QL-OUT';
-        const existingDocNos = Array.from(new Set(transactions
-            .filter(t => t.docNo && t.docNo.startsWith(`${prefix}-${datePart}`))
-            .map(t => t.docNo)));
-        const running = (existingDocNos.length + 1).toString().padStart(3, '0');
-        const docNo = `${prefix}-${datePart}-${running}`;
-
-        // Auto-status: ใช้กติกาเดียวกับฟอร์มปกติ (สาย 3 และศูนย์ฯ นครสวรรค์)
-        let status: 'PENDING' | 'COMPLETED' = 'PENDING';
-        if (selectedBranch === 'sai3' && AUTOMATION_RULES.sai3.partnersWithAutoFlow.includes(partnerId)) {
-            status = 'COMPLETED';
-        }
-        if (selectedBranch === 'hub_nw' && AUTOMATION_RULES.hub_nw.partnersWithAutoFlow?.includes(partnerId)) {
-            status = 'COMPLETED';
-        }
+        const transactionDate = additionalData?.date || bangkokDate();
+        const docNo = '(ออกเลขตอนบันทึก)';
+        const status: 'PENDING' | 'COMPLETED' = 'COMPLETED'; // คู่ค้า = เสร็จทันที
 
         const srcPartner = EXTERNAL_PARTNERS.find(p => p.id === (type === 'IN' ? partnerId : selectedBranch));
         const dstPartner = EXTERNAL_PARTNERS.find(p => p.id === (type === 'IN' ? selectedBranch : partnerId));
@@ -491,26 +444,16 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
     };
 
     const handleDeleteGroup = (txGroup: Transaction[]) => {
-        Swal.fire({
-            title: 'ยืนยันการลบ?',
-            text: `ต้องการลบรายการเลขที่ ${txGroup[0].docNo} ทั้งหมดหรือไม่? ยอดสต๊อกจะถูกปรับคืนโดยอัตโนมัติ`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'ลบข้อมูล',
-            cancelButtonText: 'ยกเลิก'
-        }).then(async (result: any) => {
-            if (!result.isConfirmed) return;
+        askCancelReason(txGroup[0].docNo).then(async (reason) => {
+            if (!reason) return;
             if (isProcessing) return;
 
             try {
                 setIsProcessing(true);
 
                 // เรียกครั้งเดียวด้วย id แถวแรกพอ เพราะ createCancelMutator จะหาแถวอื่น
-                // ที่มี docNo เดียวกันจากข้อมูลสดแล้วยกเลิกให้ทั้งเอกสาร
-                // (เดิมวน forEach ทำให้ยิง transaction ซ้ำเท่าจำนวนแถวโดยไม่จำเป็น)
-                await deleteTransaction(txGroup[0].id);
+                // ของเอกสารเดียวกันจากข้อมูลสดแล้วยกเลิกให้ทั้งเอกสาร (ตรวจสิทธิ์ + เก็บเหตุผล / ผู้ยกเลิก)
+                await deleteTransaction(txGroup[0].id, reason);
 
                 Swal.fire(
                     'ลบสำเร็จ!',

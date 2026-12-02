@@ -244,18 +244,19 @@ export function usePalletRequestLogic(selectedBranch: BranchId, currentUser?: Us
                     if (req.requestType === 'PULL') docPrefix = 'COLL';
                     else if (req.branchId === 'hub_nw') docPrefix = 'DIST';
 
-                    const docNo = `${docPrefix}-OUT-${datePart}-${req.requestNo.split('-').pop()}`;
-
-                    await addMovementBatch({
+                    // เลขเอกสารออกจากข้อมูลสด (prefix เดิม) — เดิมใช้ท้ายเลขใบขอ ใบต่างวันได้เลขซ้ำกันจนกดรับไม่ได้
+                    void datePart;
+                    const docNo = await addMovementBatch({
                         type: 'OUT',
                         source: sourceId,
                         dest: destId,
                         items: req.items,
-                        docNo,
+                        docPrefix: `${docPrefix}-OUT`,
                         referenceDocNo: req.requestNo,
                         note: `Processed from ${req.requestType} Request ${req.requestNo} - ${req.purpose}`
                     });
 
+                    if (!docNo) return; // ไม่ได้บันทึก = ห้ามเปลี่ยนสถานะใบขอ
                     await updatePalletRequest({ ...req, status: 'SHIPPED', processDocNo: docNo });
                     Swal.fire({
                         icon: 'success',

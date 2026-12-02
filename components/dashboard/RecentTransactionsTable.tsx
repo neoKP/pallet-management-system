@@ -1,6 +1,7 @@
 import React from 'react';
 import { History as HistoryIcon, Download, Clock, Printer, Trash2 } from 'lucide-react';
-import { Transaction, BranchId, User } from '../../types';
+import { Transaction, BranchId, User, PalletId } from '../../types';
+import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 import { BRANCHES, VEHICLE_TYPES, PALLET_TYPES, EXTERNAL_PARTNERS } from '../../constants';
 
 interface RecentTransactionsTableProps {
@@ -133,75 +134,83 @@ const RecentTransactionsTable: React.FC<RecentTransactionsTableProps> = ({
         if (currentPage < totalPages) setCurrentPage(p => p + 1);
     };
 
+    // ป้ายประเภทเป็นภาษาไทย (ข้อมูลเดิม แสดงผลเท่านั้น)
+    const TYPE_TH: Record<string, string> = { IN: 'รับเข้า', OUT: 'จ่ายออก', ADJUST: 'ปรับยอด', MAINTENANCE: 'ซ่อม', SCRAP_SALE: 'ขายซาก', SCRAP_DISCARD: 'ทิ้งซาก' };
+    const placeName = (id: string) => [...BRANCHES, ...EXTERNAL_PARTNERS].find(b => b.id === id)?.name || id;
+    const palletName = (id?: string) => (id && PALLET_SHORT[id as PalletId]) || PALLET_TYPES.find(p => p.id === id)?.name || id || '';
+    const typeBadge = (mainTx: Transaction, isCancelled: boolean) => {
+        if (isCancelled) return <span className="pm-pill pm-p-bad">ยกเลิก</span>;
+        const inbound = (selectedBranch !== 'ALL' && mainTx.dest === selectedBranch) || mainTx.type === 'IN';
+        const outbound = (selectedBranch !== 'ALL' && mainTx.source === selectedBranch) || mainTx.type === 'OUT';
+        const label = selectedBranch === 'ALL' ? (TYPE_TH[mainTx.type] || mainTx.type) : (mainTx.dest === selectedBranch ? 'รับเข้า' : 'จ่ายออก');
+        const cls = inbound ? 'pm-p-ok' : outbound ? 'pm-p-warn' : mainTx.type === 'ADJUST' ? 'pm-p-blue' : 'pm-p-blue';
+        return <span className={`pm-pill ${cls}`}>{label}</span>;
+    };
+    const txDate = (mainTx: Transaction) => ((mainTx.date && mainTx.date.includes('T')) ? new Date(mainTx.date) : new Date(mainTx.id));
+    const iconBtn = 'w-11 h-11 md:w-9 md:h-9 rounded-xl grid place-items-center border transition-colors';
+
     return (
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 flex flex-col overflow-hidden h-[800px]">
-            <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-white sticky top-0 z-20">
-                <div className="flex items-center gap-2">
-                    <div className="p-2 bg-slate-100 rounded-xl text-slate-500">
-                        <HistoryIcon size={20} />
+        <div className="pm-card flex flex-col overflow-hidden md:h-[800px]">
+            <div className="flex flex-col md:flex-row md:items-center gap-3" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
+                <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)' }}>
+                        <HistoryIcon size={22} />
                     </div>
                     <div>
-                        <h2 className="text-lg font-black text-slate-800 leading-none">Inventory Log</h2>
-                        <span className="text-xs font-bold text-slate-400">Total {filteredTransactions.length} records</span>
+                        <h2 className="pm-h leading-tight">ประวัติเอกสาร</h2>
+                        <span className="pm-sub" style={{ fontSize: 13 }}>ทั้งหมด {filteredTransactions.length.toLocaleString()} ใบ</span>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 w-full md:w-auto">
-                    {/* Search Input */}
-                    <div className="relative flex-1 md:w-64">
+                <div className="flex items-center gap-2 w-full md:w-auto md:ml-auto">
+                    {/* ค้นหา */}
+                    <div className="relative flex-1 md:w-72">
                         <input
                             type="text"
-                            placeholder="ค้นหา (เลขเอกสาร, ทะเบียน, สาขา)..."
+                            placeholder="ค้นเลขเอกสาร / ทะเบียน / สาขา"
                             value={searchTerm}
                             onChange={handleSearchChange}
-                            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            className="w-full h-11 pl-10 pr-3 rounded-xl text-[15px] outline-none transition-all"
+                            style={{ border: '1.5px solid var(--pm-line)', background: '#fff' }}
                         />
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--pm-muted)' }}>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         </div>
                     </div>
 
-                    <div className="flex gap-2 shrink-0">
-                        {currentUser?.role === 'ADMIN' && (
-                            <button
-                                onClick={onOpenAdjModal}
-                                className="px-3 py-2 text-xs font-bold bg-amber-50 text-amber-600 rounded-xl hover:bg-amber-100 transition-colors border border-amber-100"
-                            >
-                                Adj
-                            </button>
-                        )}
-                        <button
-                            onClick={onExport}
-                            className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-green-50 text-green-700 rounded-xl hover:bg-green-100 transition-colors border border-green-100"
-                        >
-                            <Download size={14} /> Export
+                    {currentUser?.role === 'ADMIN' && (
+                        <button onClick={onOpenAdjModal} className="pm-btn pm-btn-ghost shrink-0" style={{ minHeight: 44, padding: '8px 12px', fontSize: 14 }}>
+                            ปรับยอด
                         </button>
-                    </div>
+                    )}
+                    <button onClick={onExport} className="pm-btn pm-btn-ghost shrink-0" style={{ minHeight: 44, padding: '8px 12px', fontSize: 14, color: 'var(--pm-ok)' }}>
+                        <Download size={16} /> Excel
+                    </button>
                 </div>
             </div>
 
-            {/* Desktop Table View */}
+            {/* จอใหญ่ : ตาราง */}
             <div className="hidden md:block overflow-auto flex-1 relative">
-                <table className="w-full text-left text-sm relative">
-                    <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 sticky top-0 z-10 shadow-sm">
+                <table className="pm-table">
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                         <tr>
-                            <th className="p-4 bg-slate-50 whitespace-nowrap">Date/Time</th>
-                            <th className="p-4 bg-slate-50 whitespace-nowrap">Doc No.</th>
-                            <th className="p-4 bg-slate-50 whitespace-nowrap">Type</th>
-                            <th className="p-4 bg-slate-50 whitespace-nowrap">Reference / ECD No.</th>
-                            <th className="p-4 bg-slate-50 whitespace-nowrap">Transport</th>
-                            <th className="p-4 bg-slate-50 min-w-[300px]">Details</th>
-                            <th className="p-4 bg-slate-50 text-center whitespace-nowrap">รับ (In)</th>
-                            <th className="p-4 bg-slate-50 text-center whitespace-nowrap">จ่าย (Out)</th>
+                            <th className="whitespace-nowrap">วันที่ / เวลา</th>
+                            <th className="whitespace-nowrap">เลขที่เอกสาร</th>
+                            <th className="whitespace-nowrap">ประเภท</th>
+                            <th className="whitespace-nowrap">เลขอ้างอิง / ECD</th>
+                            <th className="whitespace-nowrap">รถ</th>
+                            <th style={{ minWidth: 280 }}>รายการ</th>
+                            <th className="whitespace-nowrap" style={{ textAlign: 'center' }}>รับ</th>
+                            <th className="whitespace-nowrap" style={{ textAlign: 'center' }}>จ่าย</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-50">
+                    <tbody>
                         {paginatedTransactions.length === 0 ? (
                             <tr>
-                                <td colSpan={8} className="p-12 text-center">
-                                    <div className="flex flex-col items-center gap-3 text-slate-300">
-                                        <HistoryIcon size={48} strokeWidth={1.5} />
-                                        <p className="font-bold text-slate-400">ไม่พบข้อมูลรายการ</p>
+                                <td colSpan={8} style={{ padding: 48, textAlign: 'center' }}>
+                                    <div className="flex flex-col items-center gap-2" style={{ color: 'var(--pm-muted)' }}>
+                                        <HistoryIcon size={40} strokeWidth={1.5} />
+                                        <p>ไม่พบเอกสาร</p>
                                     </div>
                                 </td>
                             </tr>
@@ -210,119 +219,70 @@ const RecentTransactionsTable: React.FC<RecentTransactionsTableProps> = ({
                                 const mainTx = txs[0];
                                 const isCancelled = mainTx.status === 'CANCELLED';
                                 const { qtyIn, qtyOut } = calculateGroupTotals(txs);
+                                const dateObj = txDate(mainTx);
+                                const strike = isCancelled ? { textDecoration: 'line-through', opacity: 0.55 } : undefined;
 
                                 return (
-                                    <tr key={mainTx.docNo || mainTx.id} className={`transition-colors ${isCancelled ? 'bg-red-50/30' : 'hover:bg-slate-50/50'}`}>
-                                        <td className={`p-4 text-slate-500 whitespace-nowrap ${isCancelled ? 'line-through decoration-red-300 opacity-60' : ''}`}>
-                                            {(() => {
-                                                const dateObj = (mainTx.date && mainTx.date.includes('T'))
-                                                    ? new Date(mainTx.date)
-                                                    : new Date(mainTx.id);
-                                                return (
-                                                    <>
-                                                        <div className="font-bold">{dateObj.toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: '2-digit' })}</div>
-                                                        <div className="text-[10px] opacity-70">{dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</div>
-                                                    </>
-                                                );
-                                            })()}
+                                    <tr key={mainTx.docNo || mainTx.id} style={isCancelled ? { background: '#FFF8F7' } : undefined}>
+                                        <td className="whitespace-nowrap align-top" style={strike}>
+                                            <div style={{ fontWeight: 600 }}>{dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                                            <div className="pm-sub">{dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.</div>
                                         </td>
 
-                                        <td className="p-4 whitespace-nowrap align-top">
-                                            <div className="flex flex-col items-start gap-1">
-                                                <span className={`font-mono font-medium ${isCancelled ? 'text-slate-400 line-through decoration-red-300' : 'text-blue-600'}`}>
-                                                    {mainTx.docNo}
-                                                </span>
-                                                <div className="flex items-center gap-1">
-                                                    <button
-                                                        onClick={() => onViewTimeline(mainTx)}
-                                                        className="px-2.5 py-1 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-full border border-blue-100 text-[9px] font-black transition-all flex items-center gap-1 shadow-sm"
-                                                        title="View Timeline"
-                                                    >
-                                                        <Clock size={10} /> TIMELINE
+                                        <td className="whitespace-nowrap align-top">
+                                            <b style={{ color: isCancelled ? 'var(--pm-muted)' : 'var(--pm-ink)', ...(strike || {}) }}>{mainTx.docNo}</b>
+                                            <div className="flex items-center gap-1.5 mt-1.5">
+                                                <button onClick={() => onViewTimeline(mainTx)} className={iconBtn} style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-blue)', borderColor: '#D5E3FF' }} title="ดูลำดับเหตุการณ์" aria-label="ดูลำดับเหตุการณ์">
+                                                    <Clock size={15} />
+                                                </button>
+                                                <button onClick={() => onPrintDoc(mainTx)} className={iconBtn} style={{ background: '#fff', color: 'var(--pm-navy)', borderColor: 'var(--pm-line)' }} title="พิมพ์เอกสาร" aria-label="พิมพ์เอกสาร">
+                                                    <Printer size={15} />
+                                                </button>
+                                                {currentUser?.role === 'ADMIN' && !isCancelled && (
+                                                    <button onClick={() => onDelete(mainTx.id)} className={iconBtn} style={{ background: '#fff', color: 'var(--pm-bad)', borderColor: '#F6C9C4' }} title="ยกเลิกเอกสาร" aria-label="ยกเลิกเอกสาร">
+                                                        <Trash2 size={15} />
                                                     </button>
-                                                    <button
-                                                        onClick={() => onPrintDoc(mainTx)}
-                                                        className="p-1 px-2.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-full border border-indigo-100 transition-all flex items-center gap-1 shadow-sm"
-                                                        title="Print PDF"
-                                                    >
-                                                        <Printer size={10} />
-                                                    </button>
-                                                    {currentUser?.role === 'ADMIN' && !isCancelled && (
-                                                        <button
-                                                            onClick={() => onDelete(mainTx.id)}
-                                                            className="p-1 px-2 bg-red-50 text-red-400 hover:bg-red-500 hover:text-white rounded-full border border-red-100 transition-all shadow-sm"
-                                                            title="Delete Transaction"
-                                                        >
-                                                            <Trash2 size={10} />
-                                                        </button>
-                                                    )}
-                                                </div>
+                                                )}
                                             </div>
                                         </td>
-                                        <td className={`p-4 text-slate-900 font-bold whitespace-nowrap align-top ${isCancelled ? 'opacity-50' : ''}`}>
-                                            {isCancelled ? (
-                                                <span className="px-2 py-0.5 rounded-md text-[10px] bg-red-100 text-red-600 font-black">
-                                                    CANCELLED
-                                                </span>
-                                            ) : (
-                                                <span className={`px-2 py-0.5 rounded-md text-[10px] ${(selectedBranch !== 'ALL' && mainTx.dest === selectedBranch) || mainTx.type === 'IN' ? 'bg-emerald-100 text-emerald-700' :
-                                                    (selectedBranch !== 'ALL' && mainTx.source === selectedBranch) || mainTx.type === 'OUT' ? 'bg-orange-100 text-orange-700' :
-                                                        mainTx.type === 'ADJUST' ? 'bg-amber-100 text-amber-700' :
-                                                            'bg-slate-100 text-slate-600'
-                                                    }`}>
-                                                    {selectedBranch === 'ALL' ? mainTx.type : (mainTx.dest === selectedBranch ? 'IN' : 'OUT')}
-                                                </span>
-                                            )}
+                                        <td className="whitespace-nowrap align-top">{typeBadge(mainTx, isCancelled)}</td>
+                                        <td className="align-top" style={strike}>{mainTx.referenceDocNo || '-'}</td>
+                                        <td className="align-top" style={strike}>
+                                            {mainTx.carRegistration && <div><b>{mainTx.carRegistration}</b> {(mainTx.vehicleType) ? `(${VEHICLE_TYPES.find(v => v.id === mainTx.vehicleType)?.name || mainTx.vehicleType})` : ''}</div>}
+                                            {mainTx.driverName && <div>{mainTx.driverName}</div>}
+                                            {mainTx.transportCompany && <div className="pm-sub">{mainTx.transportCompany}</div>}
+                                            {!mainTx.carRegistration && !mainTx.driverName && !mainTx.transportCompany && <span className="pm-sub">-</span>}
                                         </td>
-                                        <td className={`p-4 text-slate-600 align-top ${isCancelled ? 'line-through opacity-50' : ''}`}>
-                                            {mainTx.referenceDocNo || '-'}
-                                        </td>
-                                        <td className={`p-4 text-slate-600 align-top ${isCancelled ? 'line-through opacity-50' : ''}`}>
-                                            <div className="flex flex-col gap-0.5">
-                                                {mainTx.carRegistration && <div className="flex items-center gap-1"><span className="font-bold">{mainTx.carRegistration}</span> {(mainTx.vehicleType) ? `(${VEHICLE_TYPES.find(v => v.id === mainTx.vehicleType)?.name || mainTx.vehicleType})` : ''}</div>}
-                                                {mainTx.driverName && <span>{mainTx.driverName}</span>}
-                                                {mainTx.transportCompany && <span className="text-[10px] text-slate-400">{mainTx.transportCompany}</span>}
-                                            </div>
-                                        </td>
-                                        <td className={`p-4 text-slate-600 align-top ${isCancelled ? 'line-through opacity-50' : ''}`}>
-                                            <div className="flex flex-col gap-2">
+                                        <td className="align-top" style={strike}>
+                                            <div className="flex flex-col gap-1.5">
                                                 {txs.map((tx) => (
-                                                    <div key={tx.id} className="flex flex-col gap-0.5 p-2 bg-slate-50/50 rounded-xl border border-slate-100">
+                                                    <div key={tx.id}>
                                                         <div className="flex items-center gap-2 flex-wrap">
-                                                            <span className="font-black text-slate-800">
-                                                                {tx.qty} x {PALLET_TYPES.find(p => p.id === tx.palletId)?.name || tx.palletId}
+                                                            <span className="inline-flex items-center gap-1.5">
+                                                                <i className="pm-dot" style={{ background: PALLET_DOT[tx.palletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                                                                {palletName(tx.palletId)} <b className="pm-num">{tx.qty}</b>
                                                             </span>
                                                             {(!!tx.originalPalletId || (tx.originalQty !== undefined && tx.originalQty !== tx.qty)) && (
-                                                                <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase" title={`เดิม: ${tx.originalQty ?? tx.qty} x ${PALLET_TYPES.find(p => p.id === (tx.originalPalletId || tx.palletId))?.name || tx.originalPalletId}`}>
-                                                                    แก้ไข (เดิม: {tx.originalQty ?? tx.qty} x {PALLET_TYPES.find(p => p.id === (tx.originalPalletId || tx.palletId))?.name || tx.originalPalletId || tx.palletId})
+                                                                <span className="pm-pill pm-p-warn" style={{ fontSize: 12 }} title={`เดิม: ${tx.originalQty ?? tx.qty} x ${palletName(tx.originalPalletId || tx.palletId)}`}>
+                                                                    แก้ไข (เดิม {tx.originalQty ?? tx.qty} {palletName(tx.originalPalletId || tx.palletId)})
                                                                 </span>
                                                             )}
-                                                            {tx.note?.includes('[รายการแยก]') && (
-                                                                <span className="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[9px] font-black rounded uppercase">รายการแยก</span>
-                                                            )}
+                                                            {tx.note?.includes('[รายการแยก]') && <span className="pm-pill pm-p-blue" style={{ fontSize: 12 }}>รายการแยก</span>}
                                                         </div>
                                                         {tx.note && (
-                                                            <div className="text-[10px] text-blue-500/70 font-medium italic mt-0.5 leading-tight">
+                                                            <div className="pm-sub" style={{ fontStyle: 'italic' }}>
                                                                 {tx.note.replace('[แก้ไขการรับ] ', '').replace('[รายการแยก] ', '')}
                                                             </div>
                                                         )}
                                                     </div>
                                                 ))}
-                                                <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-1 px-1">
-                                                    <span className="font-bold text-slate-500">
-                                                        {[...BRANCHES, ...EXTERNAL_PARTNERS].find(b => b.id === mainTx.source)?.name || mainTx.source}
-                                                    </span>
-                                                    <span className="text-slate-300">→</span>
-                                                    <span className="font-bold text-slate-500">
-                                                        {[...BRANCHES, ...EXTERNAL_PARTNERS].find(b => b.id === mainTx.dest)?.name || mainTx.dest}
-                                                    </span>
-                                                </div>
+                                                <div className="pm-sub">{placeName(mainTx.source)} → {placeName(mainTx.dest)}</div>
                                             </div>
                                         </td>
-                                        <td className={`p-4 text-center font-black align-top ${isCancelled ? 'text-slate-400 line-through opacity-50' : 'text-emerald-600 bg-emerald-50/30'}`}>
+                                        <td className="align-top pm-num" style={{ textAlign: 'center', fontWeight: 700, color: isCancelled ? 'var(--pm-muted)' : 'var(--pm-ok)', ...(strike || {}) }}>
                                             {qtyIn}
                                         </td>
-                                        <td className={`p-4 text-center font-black align-top ${isCancelled ? 'text-slate-400 line-through opacity-50' : 'text-red-600 bg-red-50/30'}`}>
+                                        <td className="align-top pm-num" style={{ textAlign: 'center', fontWeight: 700, color: isCancelled ? 'var(--pm-muted)' : 'var(--pm-bad)', ...(strike || {}) }}>
                                             {qtyOut}
                                         </td>
                                     </tr>
@@ -333,146 +293,92 @@ const RecentTransactionsTable: React.FC<RecentTransactionsTableProps> = ({
                 </table>
             </div>
 
-            {/* Mobile Card View */}
-            <div className="md:hidden overflow-auto flex-1 p-4 space-y-4">
+            {/* มือถือ : การ์ดรายใบ */}
+            <div className="md:hidden flex-1" style={{ padding: 12 }}>
                 {paginatedTransactions.length === 0 ? (
-                    <div className="flex flex-col items-center gap-3 text-slate-300 py-12">
-                        <HistoryIcon size={48} strokeWidth={1.5} />
-                        <p className="font-bold text-slate-400">ไม่พบข้อมูลรายการ</p>
+                    <div className="flex flex-col items-center gap-2 py-12" style={{ color: 'var(--pm-muted)' }}>
+                        <HistoryIcon size={40} strokeWidth={1.5} />
+                        <p>ไม่พบเอกสาร</p>
                     </div>
                 ) : (
-                    paginatedTransactions.map((txs) => {
-                        const mainTx = txs[0];
-                        const isCancelled = mainTx.status === 'CANCELLED';
-                        const { qtyIn, qtyOut } = calculateGroupTotals(txs);
-                        const dateObj = (mainTx.date && mainTx.date.includes('T'))
-                            ? new Date(mainTx.date)
-                            : new Date(mainTx.id);
+                    <div className="space-y-3">
+                        {paginatedTransactions.map((txs) => {
+                            const mainTx = txs[0];
+                            const isCancelled = mainTx.status === 'CANCELLED';
+                            const { qtyIn, qtyOut } = calculateGroupTotals(txs);
+                            const dateObj = txDate(mainTx);
 
-                        return (
-                            <div key={mainTx.docNo || mainTx.id} className={`p-4 rounded-2xl border transition-all ${isCancelled ? 'bg-red-50/30 border-red-100 opacity-60' : 'bg-white border-slate-100 shadow-sm'}`}>
-                                <div className="flex justify-between items-start mb-3">
-                                    <div className="flex flex-col">
-                                        <span className={`font-mono font-bold text-sm ${isCancelled ? 'text-slate-400 line-through' : 'text-blue-600'}`}>
-                                            {mainTx.docNo}
-                                        </span>
-                                        <span className="text-[10px] text-slate-400 font-bold">
-                                            {dateObj.toLocaleDateString('th-TH')} • {dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}
+                            return (
+                                <div key={mainTx.docNo || mainTx.id} className="rounded-2xl" style={{ padding: 14, border: `1px solid ${isCancelled ? '#F6C9C4' : '#EDF1F8'}`, background: isCancelled ? '#FFF8F7' : '#fff', opacity: isCancelled ? 0.75 : 1 }}>
+                                    <div className="flex items-start gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <b className="text-[15px]" style={isCancelled ? { textDecoration: 'line-through', color: 'var(--pm-muted)' } : undefined}>{mainTx.docNo}</b>
+                                            <div className="pm-sub" style={{ fontSize: 12 }}>
+                                                {dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })} {dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.
+                                            </div>
+                                        </div>
+                                        {typeBadge(mainTx, isCancelled)}
+                                    </div>
+
+                                    <div className="pm-sub" style={{ fontSize: 13, marginTop: 6 }}>{placeName(mainTx.source)} → {placeName(mainTx.dest)}</div>
+
+                                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[13px]">
+                                        {txs.map((tx, idx) => {
+                                            const isEdited = !!tx.originalPalletId || (tx.originalQty !== undefined && tx.originalQty !== tx.qty);
+                                            const isSplit = tx.note?.includes('[รายการแยก]');
+                                            return (
+                                                <span key={idx} className="inline-flex items-center gap-1.5">
+                                                    <i className="pm-dot" style={{ background: PALLET_DOT[tx.palletId] || '#667085', width: 10, height: 10, borderRadius: 3 }} />
+                                                    {palletName(tx.palletId)} <b className="pm-num">{tx.qty}</b>
+                                                    {isEdited && <span className="pm-pill pm-p-warn" style={{ fontSize: 11, padding: '1px 8px' }}>แก้ไขแล้ว</span>}
+                                                    {isSplit && <span className="pm-pill pm-p-blue" style={{ fontSize: 11, padding: '1px 8px' }}>รายการแยก</span>}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <div className="flex items-center gap-2 mt-2 flex-wrap pm-sub" style={{ fontSize: 12 }}>
+                                        {mainTx.referenceDocNo && <span>อ้างอิง {mainTx.referenceDocNo}</span>}
+                                        {mainTx.carRegistration && <span>รถ {mainTx.carRegistration}</span>}
+                                        {mainTx.driverName && <span>{mainTx.driverName}</span>}
+                                        <span className="ml-auto flex gap-2">
+                                            {qtyIn !== '-' && <b style={{ color: 'var(--pm-ok)' }}>รับ {qtyIn}</b>}
+                                            {qtyOut !== '-' && <b style={{ color: 'var(--pm-bad)' }}>จ่าย {qtyOut}</b>}
                                         </span>
                                     </div>
-                                    <div className="flex items-center gap-1">
-                                        <button
-                                            onClick={() => onViewTimeline(mainTx)}
-                                            className="p-1.5 bg-blue-50 text-blue-600 rounded-lg border border-blue-100"
-                                            title="ดูไทม์ไลน์"
-                                            aria-label="View history timeline"
-                                        >
-                                            <Clock size={14} />
+
+                                    <div className="flex items-center gap-2 mt-3">
+                                        <button onClick={() => onViewTimeline(mainTx)} className="pm-btn pm-btn-ghost" style={{ minHeight: 44, padding: '6px 12px', fontSize: 14, flex: 1 }} aria-label="ดูลำดับเหตุการณ์">
+                                            <Clock size={16} /> ลำดับเหตุการณ์
                                         </button>
-                                        <button
-                                            onClick={() => onPrintDoc(mainTx)}
-                                            className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg border border-indigo-100"
-                                            title="พิมพ์เอกสาร"
-                                            aria-label="Print document"
-                                        >
-                                            <Printer size={14} />
+                                        <button onClick={() => onPrintDoc(mainTx)} className="pm-btn pm-btn-ghost" style={{ minHeight: 44, padding: '6px 12px', fontSize: 14 }} aria-label="พิมพ์เอกสาร">
+                                            <Printer size={16} /> พิมพ์
                                         </button>
                                         {currentUser?.role === 'ADMIN' && !isCancelled && (
-                                            <button
-                                                onClick={() => onDelete(mainTx.id)}
-                                                className="p-1.5 bg-red-50 text-red-400 rounded-lg border border-red-100"
-                                                title="ลบรายการ"
-                                                aria-label="Delete transaction"
-                                            >
-                                                <Trash2 size={14} />
+                                            <button onClick={() => onDelete(mainTx.id)} className="pm-btn pm-btn-danger" style={{ minHeight: 44, padding: '6px 12px', fontSize: 14 }} aria-label="ยกเลิกเอกสาร">
+                                                <Trash2 size={16} />
                                             </button>
                                         )}
                                     </div>
                                 </div>
-
-                                <div className="flex items-center justify-between mb-3">
-                                    <div className="flex items-center gap-2">
-                                        {isCancelled ? (
-                                            <span className="px-2 py-0.5 rounded text-[9px] bg-red-100 text-red-600 font-black uppercase">CANCELLED</span>
-                                        ) : (
-                                            <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${(selectedBranch !== 'ALL' && mainTx.dest === selectedBranch) || mainTx.type === 'IN' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'}`}>
-                                                {selectedBranch === 'ALL' ? mainTx.type : (mainTx.dest === selectedBranch ? 'INBOUND' : 'OUTBOUND')}
-                                            </span>
-                                        )}
-                                        {mainTx.referenceDocNo && (
-                                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded italic">Ref: {mainTx.referenceDocNo}</span>
-                                        )}
-                                    </div>
-                                    <div className="flex gap-2">
-                                        {qtyIn !== '-' && <span className="text-[10px] font-black text-emerald-600">IN: {qtyIn}</span>}
-                                        {qtyOut !== '-' && <span className="text-[10px] font-black text-red-600">OUT: {qtyOut}</span>}
-                                    </div>
-                                </div>
-
-                                <div className="space-y-2 mb-3">
-                                    {txs.map((tx, idx) => {
-                                        const isEdited = !!tx.originalPalletId || (tx.originalQty !== undefined && tx.originalQty !== tx.qty);
-                                        const isSplit = tx.note?.includes('[รายการแยก]');
-                                        return (
-                                            <div key={idx} className="flex flex-col gap-1 py-1.5 px-2 bg-slate-50 rounded-lg text-xs">
-                                                <div className="flex justify-between items-center">
-                                                    <span className="font-bold text-slate-700">{PALLET_TYPES.find(p => p.id === tx.palletId)?.name || tx.palletId}</span>
-                                                    <span className="font-black text-slate-900">{tx.qty} ตัว</span>
-                                                </div>
-                                                {(isEdited || isSplit) && (
-                                                    <div className="flex items-center gap-1 flex-wrap">
-                                                        {isEdited && (
-                                                            <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">แก้ไขแล้ว</span>
-                                                        )}
-                                                        {isSplit && (
-                                                            <span className="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[9px] font-black rounded uppercase">รายการแยก</span>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-
-                                <div className="flex items-end justify-between text-[10px] pt-2 border-t border-slate-50">
-                                    <div className="flex flex-col gap-0.5">
-                                        <div className="font-bold text-slate-500 uppercase flex items-center gap-1">
-                                            <span>{([...BRANCHES, ...EXTERNAL_PARTNERS].find(b => b.id === mainTx.source)?.name || mainTx.source).substring(0, 15)}</span>
-                                            <span>→</span>
-                                            <span>{([...BRANCHES, ...EXTERNAL_PARTNERS].find(b => b.id === mainTx.dest)?.name || mainTx.dest).substring(0, 15)}</span>
-                                        </div>
-                                        {mainTx.carRegistration && <div className="text-slate-400 italic">Truck: {mainTx.carRegistration}</div>}
-                                    </div>
-                                    {mainTx.driverName && <div className="text-slate-400 font-bold">{mainTx.driverName}</div>}
-                                </div>
-                            </div>
-                        );
-                    })
+                            );
+                        })}
+                    </div>
                 )}
             </div>
 
-            {/* Pagination Footer */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <div className="text-xs font-bold text-slate-400">
-                    Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredTransactions.length)} of {filteredTransactions.length} items
+            {/* แบ่งหน้า */}
+            <div className="flex items-center justify-between gap-2 flex-wrap" style={{ padding: '12px 16px', borderTop: '1px solid var(--pm-line)', background: '#F8FAFE' }}>
+                <div className="pm-sub" style={{ fontSize: 13 }}>
+                    แสดง {filteredTransactions.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, filteredTransactions.length)} จาก {filteredTransactions.length.toLocaleString()} ใบ
                 </div>
-                <div className="flex gap-2">
-                    <button
-                        onClick={handlePrevPage}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors"
-                    >
-                        Previous
+                <div className="flex items-center gap-2">
+                    <button onClick={handlePrevPage} disabled={currentPage === 1} className="pm-btn pm-btn-ghost" style={{ minHeight: 44, padding: '6px 14px', fontSize: 14 }}>
+                        ก่อนหน้า
                     </button>
-                    <div className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-black">
-                        {currentPage} / {totalPages}
-                    </div>
-                    <button
-                        onClick={handleNextPage}
-                        disabled={currentPage === totalPages || totalPages === 0}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors"
-                    >
-                        Next
+                    <span className="pm-num" style={{ fontWeight: 600, fontSize: 14 }}>{currentPage} / {totalPages || 1}</span>
+                    <button onClick={handleNextPage} disabled={currentPage === totalPages || totalPages === 0} className="pm-btn pm-btn-ghost" style={{ minHeight: 44, padding: '6px 14px', fontSize: 14 }}>
+                        ถัดไป
                     </button>
                 </div>
             </div>

@@ -44,22 +44,22 @@ export const StockCountReminder: React.FC<StockCountReminderProps> = ({
         row.daysSinceCount === null ? 'ยังไม่เคยนับ' : `นับล่าสุด ${row.daysSinceCount} วันก่อน`;
 
     return (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/60 overflow-hidden">
-            <div className="px-5 py-4 flex items-start gap-3">
-                <div className="p-2 bg-amber-100 text-amber-700 rounded-xl shrink-0">
+        <div className="pm-card overflow-hidden" style={{ background: 'var(--pm-warn-soft)', borderColor: '#F8D9AE' }}>
+            <div className="px-4 py-3.5 flex items-start gap-3">
+                <div className="shrink-0" style={{ width: 40, height: 40, borderRadius: 12, background: '#fff', color: 'var(--pm-warn)', display: 'grid', placeItems: 'center' }}>
                     <ClipboardCheck size={20} />
                 </div>
 
                 <div className="flex-1 min-w-0">
-                    <h3 className="font-black text-slate-800 text-sm">
+                    <h3 style={{ fontWeight: 600, fontSize: 16, color: '#8A4B00' }}>
                         ควรนับสต็อกจริง {alerts.length} รายการ
                         {critical.length > 0 && (
-                            <span className="ml-2 text-[10px] font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">
+                            <span className="pm-pill pm-p-bad" style={{ marginLeft: 8, fontSize: 12, padding: '1px 8px' }}>
                                 เร่งด่วน {critical.length}
                             </span>
                         )}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="pm-sub" style={{ fontSize: 13, marginTop: 2 }}>
                         ยอดในระบบอาจไม่ตรงกับของจริง เพราะไม่ได้นับมานาน หรือมีการเคลื่อนไหวเยอะ
                     </p>
 
@@ -67,20 +67,20 @@ export const StockCountReminder: React.FC<StockCountReminderProps> = ({
                         {shown.map(row => (
                             <div
                                 key={`${row.branchId}-${row.palletId}`}
-                                className="flex items-center gap-2 text-xs bg-white/70 rounded-lg px-3 py-2"
+                                className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] bg-white rounded-xl px-3 py-2"
                             >
                                 {row.level === 'critical' && (
                                     <AlertTriangle size={13} className="text-red-500 shrink-0" />
                                 )}
-                                <span className="font-bold text-slate-700 truncate">
+                                <span className="font-semibold truncate" style={{ color: 'var(--pm-ink)' }}>
                                     {branchName(row.branchId)}
                                 </span>
                                 <span className="text-slate-400">·</span>
                                 <span className="text-slate-600 truncate">{palletName(row.palletId)}</span>
-                                <span className="ml-auto flex items-center gap-3 shrink-0 text-[11px]">
+                                <span className="ml-auto flex items-center gap-3 shrink-0 text-[12px]">
                                     <span className="text-slate-500">{describeAge(row)}</span>
                                     <span className="text-slate-400">{row.movementsSince} รายการ</span>
-                                    <span className="font-black text-slate-700 w-12 text-right">
+                                    <span className="font-bold pm-num w-12 text-right" style={{ color: 'var(--pm-ink)' }}>
                                         {row.currentQty.toLocaleString()}
                                     </span>
                                 </span>
@@ -91,7 +91,7 @@ export const StockCountReminder: React.FC<StockCountReminderProps> = ({
                     {alerts.length > 3 && (
                         <button
                             onClick={() => setIsExpanded(v => !v)}
-                            className="mt-2 text-xs font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1"
+                            className="mt-2 text-[13px] font-semibold flex items-center gap-1" style={{ color: 'var(--pm-warn)', minHeight: 36 }}
                         >
                             {isExpanded ? (
                                 <>ย่อลง <ChevronUp size={14} /></>
@@ -101,7 +101,7 @@ export const StockCountReminder: React.FC<StockCountReminderProps> = ({
                         </button>
                     )}
 
-                    <p className="text-[10px] text-slate-400 mt-2">
+                    <p className="pm-sub" style={{ marginTop: 6 }}>
                         วิธีแก้: นับพาเลทจริงในคลัง แล้วปรับยอดที่เมนูตั้งค่า → ปรับยอดสต็อก
                     </p>
                 </div>

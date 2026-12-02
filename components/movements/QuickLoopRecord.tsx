@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { EXTERNAL_PARTNERS, PALLET_TYPES, AUTOMATION_RULES, BRANCHES } from '../../constants';
+import { EXTERNAL_PARTNERS, PALLET_TYPES } from '../../constants';
+import { checkMovement } from '../../utils/movementRules';
 import { BranchId, PalletId, TransactionType } from '../../types';
 import { Plus, Minus, ArrowDown, ArrowUp, Zap, Info, X, ChevronUp, Sparkles } from 'lucide-react';
 import { calculatePartnerBalance } from '../../utils/businessLogic';
@@ -85,81 +86,41 @@ export const QuickLoopRecord: React.FC<QuickLoopRecordProps> = ({ selectedBranch
         }
 
         try {
-            // Enforcement of Business Rules (03/02/2026)
-            if (activePartner === 'neo_corp' && type === 'OUT') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'ไม่สามารถทำรายการได้',
-                    text: 'บ. นีโอ คอร์ปอเรท อนุญาตให้ทำการ "รับเข้า" เท่านั้น'
-                });
-                return;
-            }
-
-            if (activePartner === 'loscam_wangnoi' && type === 'OUT' && selectedBranch !== 'hub_nw') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'ข้อจำกัดพื้นที่',
-                    text: 'การคืนพาเลทให้ Loscam วังน้อย สามารถทำได้ที่สาขานครสวรรค์ (Hub NW) เท่านั้น'
-                });
-                return;
-            }
-
             const numericQty = parseInt(qty);
             if (isNaN(numericQty) || numericQty <= 0) {
                 Swal.fire({ icon: 'warning', title: 'จำนวนไม่ถูกต้อง', text: 'กรุณาระบุจำนวนพาเลท' });
                 return;
             }
 
-            setIsSubmitting(true);
-
+            // Loscam : รับเข้าในชื่อ บ. นีโอ คอร์ปอเรท (กติกาเดิม)
             let effectivePartnerId = activePartner;
             if (activePartner === 'loscam_wangnoi' && activePallet === 'loscam_red' && type === 'IN') {
                 effectivePartnerId = 'neo_corp';
             }
 
-            const tDate = transactionDate || new Date().toISOString().split('T')[0];
-            const datePart = tDate.replace(/-/g, '');
-            const existingDocNos = Array.from(new Set(transactions
-                .filter(t => t.docNo && t.docNo.includes(datePart))
-                .map(t => t.docNo)));
-            const running = (existingDocNos.length + 1).toString().padStart(3, '0');
-            const prefix = 'QL';
-            const docNo = `${prefix}-${datePart}-${running}`;
-
-            let status: 'PENDING' | 'COMPLETED' = 'PENDING';
-            if (selectedBranch === 'sai3' && AUTOMATION_RULES.sai3.partnersWithAutoFlow.includes(effectivePartnerId)) {
-                status = 'COMPLETED';
+            const source = type === 'IN' ? effectivePartnerId : selectedBranch;
+            const dest = type === 'IN' ? selectedBranch : effectivePartnerId;
+            // กติกาจากทะเบียนเดียว — เดิมหน้านี้ไม่ตรวจกติกาซีโน่เลย
+            const ruleError = checkMovement({ source, dest, palletIds: [activePallet] });
+            if (ruleError) {
+                Swal.fire({ icon: 'error', title: 'ไม่สามารถทำรายการได้', text: ruleError });
+                return;
             }
 
-            const srcPartner = EXTERNAL_PARTNERS.find(p => p.id === (type === 'IN' ? effectivePartnerId : selectedBranch));
-            const dstPartner = EXTERNAL_PARTNERS.find(p => p.id === (type === 'IN' ? selectedBranch : effectivePartnerId));
+            setIsSubmitting(true);
 
-            let display_source = srcPartner ? (srcPartner.name) : (BRANCHES.find(b => b.id === (type === 'IN' ? effectivePartnerId : selectedBranch))?.name || (type === 'IN' ? effectivePartnerId : selectedBranch));
-            let display_dest = dstPartner ? (dstPartner.name) : (BRANCHES.find(b => b.id === (type === 'IN' ? selectedBranch : effectivePartnerId))?.name || (type === 'IN' ? selectedBranch : effectivePartnerId));
-
-            if (selectedBranch === 'hub_nw' && type === 'OUT' && effectivePartnerId === 'loscam_wangnoi') {
-                display_dest = 'บ. นีโอ คอร์ปอเรท';
-            }
-
-            const data = {
-                type,
-                source: type === 'IN' ? effectivePartnerId : selectedBranch,
-                dest: type === 'IN' ? selectedBranch : effectivePartnerId,
-                display_source,
-                display_dest,
+            const savedDocNo = await addMovementBatch({
+                type, source, dest,
                 items: [{ palletId: activePallet, qty: numericQty }],
-                docNo,
-                date: tDate,
+                date: transactionDate || undefined,
                 referenceDocNo: referenceDocNo || '',
                 carRegistration: transportInfo.carRegistration || '',
                 vehicleType: transportInfo.vehicleType || '',
                 driverName: transportInfo.driverName || '',
                 transportCompany: transportInfo.transportCompany || '',
-                status,
                 note: 'Quick Loop Entry (Widget)'
-            };
-
-            await addMovementBatch(data);
+            });
+            if (!savedDocNo) return; // ไม่ได้ระบุชื่อผู้ทำ = ไม่บันทึก
 
             setQty('');
             setReferenceDocNo('');
@@ -177,8 +138,10 @@ export const QuickLoopRecord: React.FC<QuickLoopRecordProps> = ({ selectedBranch
                 background: '#0f172a',
                 color: '#fff'
             });
-        } catch (error) {
+        } catch (error: any) {
+            // เดิมเงียบ (แค่ console) ผู้ใช้คิดว่าบันทึกแล้วทั้งที่ล้มเหลว
             console.error(error);
+            Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: error?.message || 'กรุณาลองใหม่อีกครั้ง' });
         } finally {
             setIsSubmitting(false);
         }

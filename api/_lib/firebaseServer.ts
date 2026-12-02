@@ -141,6 +141,29 @@ export const adminDbGet = async (path: string, query: DbQuery = {}): Promise<{ o
     return { ok: true, data: await res.json() };
 };
 
+/**
+ * เขียนฐานข้อมูลด้วยสิทธิ์เซิร์ฟเวอร์ (PUT แทนที่ทั้ง path) — ใช้กับงานของระบบเท่านั้น เช่น ผลตรวจยอดทุกคืน
+ * ห้ามใช้เขียน stock / transactions (ต้องผ่าน runTransaction ฝั่งแอปเสมอ)
+ */
+export const adminDbPut = async (path: string, value: unknown): Promise<void> => {
+    const clean = path.replace(/^\/+/, '');
+    if (!/^audit\/[A-Za-z0-9_\-/]+$/.test(clean) || clean.split('/').some(seg => !seg || seg === '.' || seg === '..')) {
+        throw new HttpError(500, 'เขียนได้เฉพาะ /audit');
+    }
+    const params = new URLSearchParams();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    let base = DATABASE_URL;
+    if (isLocalEmulator('FIREBASE_DATABASE_EMULATOR_HOST')) {
+        base = `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}`;
+        params.set('ns', DATABASE_NS);
+        headers.Authorization = 'Bearer owner';
+    } else {
+        params.set('access_token', await getAdminAccessToken());
+    }
+    const res = await fetch(`${base}/${clean}.json?${params}`, { method: 'PUT', headers, body: JSON.stringify(value) });
+    if (!res.ok) throw new HttpError(502, `เขียนผลตรวจไม่สำเร็จ (${res.status})`);
+};
+
 /** แปลง Error ใด ๆ เป็น Response — ไม่เปิดเผยรายละเอียดภายใน */
 export const errorResponse = (e: unknown): Response => {
     if (e instanceof HttpError) return json(e.status, { ok: false, error: e.message });

@@ -79,7 +79,7 @@ export function useMaintenanceLogic(
                     </p>
                 `,
                 confirmButtonText: 'เข้าใจแล้ว',
-                confirmButtonColor: '#3085d6',
+                confirmButtonColor: '#0A4FE0',
             });
             setInboundForm({ ...inboundForm, qty: '', note: '' });
         } catch (error: any) {
