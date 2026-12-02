@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Settings, MapPin, Package, Plus, Trash2, Save, Building2, Truck, X, Send, Wrench, ShieldCheck, Lock, SlidersHorizontal } from 'lucide-react';
+import { Settings, MapPin, Package, Save, Building2, Truck, Send, Wrench, ShieldCheck, Lock, SlidersHorizontal } from 'lucide-react';
 import * as firebaseService from '../../services/firebase';
-import { PalletType, Branch, Partner, BranchId, User } from '../../types';
+import { PalletType, Branch, BranchId, User } from '../../types';
 import { useStock } from '../../contexts/StockContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { confirmCurrentPassword } from '../../services/authService';
@@ -12,7 +12,7 @@ import { isCountFreezeActive } from '../../utils/auditControls';
 import { StockValidationError } from '../../utils/stockMutation';
 import Swal from 'sweetalert2';
 import StaffNamesEditor from './StaffNamesEditor';
-import { BRANCHES, EXTERNAL_PARTNERS } from '../../constants';
+import { BRANCHES, EXTERNAL_PARTNERS, PALLET_TYPES } from '../../constants';
 
 type SettingsSection = 'pallets' | 'locations' | 'thresholds' | 'telegram' | 'admin' | 'developer';
 
@@ -21,10 +21,6 @@ const SettingsTab: React.FC = () => {
     // ผู้ใช้ปัจจุบันจากบัตรผ่าน Firebase (เดิมอ่านจาก localStorage ซึ่งแก้เองได้)
     const { currentUser } = useAuth();
 
-    // Real-time data from Firebase
-    const [pallets, setPallets] = useState<PalletType[]>([]);
-    const [branches, setBranches] = useState<Branch[]>([]);
-    const [partners, setPartners] = useState<Partner[]>([]);
     const { config, updateSystemConfig, stock, transactions } = useStock();
     const [telegramChatId, setTelegramChatId] = useState(config.telegramChatId);
 
@@ -32,75 +28,8 @@ const SettingsTab: React.FC = () => {
         setTelegramChatId(config.telegramChatId);
     }, [config.telegramChatId]);
 
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
-    useEffect(() => {
-        const unsubPallets = firebaseService.subscribeToPallets(setPallets);
-        const unsubBranches = firebaseService.subscribeToBranches(setBranches);
-        const unsubPartners = firebaseService.subscribeToPartners(setPartners);
-        return () => {
-            if (typeof unsubPallets === 'function') (unsubPallets as Function)();
-            if (typeof unsubBranches === 'function') (unsubBranches as Function)();
-            if (typeof unsubPartners === 'function') (unsubPartners as Function)();
-        };
-    }, []);
-
-    // Temporary form state
-    const [newPallet, setNewPallet] = useState<Partial<PalletType>>({ material: 'wood', isRental: false, color: '#cccccc' });
-    const [newLocation, setNewLocation] = useState<{ name: string, type: 'internal' | 'external', subType: string }>({ name: '', type: 'internal', subType: 'BRANCH' });
-
-    const handleAddPallet = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newPallet.id || !newPallet.name) return;
-
-        const pallet: PalletType = {
-            id: newPallet.id as any,
-            name: newPallet.name,
-            color: newPallet.color || 'bg-gray-400',
-            isRental: newPallet.isRental || false,
-            material: newPallet.material || 'wood'
-        };
-
-        try {
-            await firebaseService.addMasterData('pallets', pallet);
-            setIsAddModalOpen(false);
-            Swal.fire('สำเร็จ', 'เพิ่มชนิดพาเลทแล้ว', 'success');
-            setNewPallet({ material: 'wood', isRental: false, color: '#cccccc' }); // Reset form
-        } catch (error) {
-            console.error(error);
-            Swal.fire('ผิดพลาด', 'เพิ่มชนิดพาเลทไม่สำเร็จ', 'error');
-        }
-    };
-
-    const handleAddLocation = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newLocation.name) return;
-
-        try {
-            if (newLocation.type === 'internal') {
-                const newBranch: Branch = {
-                    id: newLocation.name.toLowerCase().replace(/\s+/g, '_') as BranchId,
-                    name: newLocation.name,
-                    type: newLocation.subType as 'HUB' | 'BRANCH'
-                };
-                await firebaseService.addMasterData('branches', newBranch);
-            } else {
-                const newPartner: Partner = {
-                    id: newLocation.name.toLowerCase().replace(/\s+/g, '_'),
-                    name: newLocation.name,
-                    type: newLocation.subType as 'customer' | 'provider',
-                    allowedPallets: [] // Default empty
-                };
-                await firebaseService.addMasterData('partners', newPartner);
-            }
-            setIsAddModalOpen(false);
-            Swal.fire('สำเร็จ', 'เพิ่มสาขา / คู่ค้าแล้ว', 'success');
-            setNewLocation({ name: '', type: 'internal', subType: 'BRANCH' }); // Reset form
-        } catch (error) {
-            console.error(error);
-            Swal.fire('ผิดพลาด', 'เพิ่มสาขา / คู่ค้าไม่สำเร็จ', 'error');
-        }
-    };
+    // ชนิดพาเลท / สาขา / คู่ค้า : แสดงรายชื่อจริงจากโค้ด (constants.ts) อ่านอย่างเดียว
+    // เดิมหน้านี้เพิ่ม / ลบ ลงฐาน /pallets /branches /partners ซึ่งไม่มีหน้าไหนอ่าน (2 ธ.ค. 69)
 
     // ปุ่มกู้ข้อมูลเขียนสต็อกโดยตรง ไม่ผ่าน commitStockMutation จึงต้องกันโหมดตรวจนับเองที่นี่
     // มิฉะนั้นยอดในระบบจะขยับระหว่างที่ผู้ตรวจกำลังนับของจริง
@@ -215,29 +144,6 @@ const SettingsTab: React.FC = () => {
         }
     };
 
-    const handleDelete = async (type: 'pallets' | 'branches' | 'partners', id: string, name: string) => {
-        const result = await Swal.fire({
-            title: `ลบ ${name}?`,
-            text: "การลบนี้ไม่สามารถกู้คืนได้ และอาจส่งผลกระทบต่อข้อมูลอดีต",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'ใช่, ลบเลย',
-            cancelButtonText: 'ยกเลิก'
-        });
-
-        if (result.isConfirmed) {
-            try {
-                await firebaseService.deleteMasterData(type, id);
-                Swal.fire('ลบสำเร็จ', `ลบ ${name} เรียบร้อยแล้ว`, 'success');
-            } catch (error) {
-                console.error(error);
-                Swal.fire('ผิดพลาด', 'ไม่สามารถลบข้อมูลได้', 'error');
-            }
-        }
-    };
-
     // ป้ายหัวข้อ (แสดงผลอย่างเดียว)
     const SECTIONS: { id: SettingsSection; label: string; icon: React.ReactNode; locked?: boolean }[] = [
         { id: 'pallets', label: 'ชนิดพาเลท', icon: <Package size={18} /> },
@@ -255,9 +161,7 @@ const SettingsTab: React.FC = () => {
         developer: ['เครื่องมือผู้ดูแลระบบ', 'ตรวจและกู้ข้อมูลสต็อก (ปุ่มที่เสี่ยงถูกปิดไว้)'],
         admin: ['', ''],
     };
-    const materialTh = (m?: string) => m === 'wood' ? 'ไม้' : m === 'plastic' ? 'พลาสติก' : m === 'metal' ? 'เหล็ก' : (m || '-');
-    const delBtn = 'w-11 h-11 md:w-9 md:h-9 rounded-xl grid place-items-center border transition-colors shrink-0';
-    const delStyle = { background: '#fff', color: 'var(--pm-bad)', borderColor: '#F6C9C4' } as React.CSSProperties;
+    const materialTh = (m?: string) => m === 'wood' ? 'ไม้' : m === 'plastic' ? 'พลาสติก' : m === 'metal' ? 'เหล็ก' : m === 'net' ? 'ตาข่าย' : (m || '-');
     const ColorDot: React.FC<{ color: string }> = ({ color }) => {
         const isHex = !color.startsWith('bg-');
         return <span className={`inline-block w-5 h-5 rounded-md shrink-0 ${!isHex ? color : ''}`} style={isHex ? { backgroundColor: color } : undefined} />;
@@ -306,24 +210,21 @@ const SettingsTab: React.FC = () => {
                             <h2 className="pm-h leading-tight">{SECTION_TITLE[activeSection][0]}</h2>
                             <p className="pm-sub" style={{ fontSize: 13 }}>{SECTION_TITLE[activeSection][1]}</p>
                         </div>
-                        {activeSection === 'pallets' && (
-                            <button
-                                onClick={() => setIsAddModalOpen(true)}
-                                className="pm-btn pm-btn-primary ml-auto"
-                                style={{ minHeight: 44, padding: '8px 16px', fontSize: 15 }}
-                            >
-                                <Plus size={18} />
-                                เพิ่ม
-                            </button>
-                        )}
                     </div>
 
                     <div>
                         {activeSection === 'pallets' ? (
                             <>
+                                <div className="pm-notice" style={{ margin: 16, background: 'var(--pm-blue-soft)', color: 'var(--pm-navy)' }}>
+                                    <Package size={20} className="shrink-0" style={{ color: 'var(--pm-blue)', marginTop: 2 }} />
+                                    <div style={{ fontSize: 14 }}>
+                                        <div className="font-semibold mb-1">เพิ่ม / ลบ ชนิดพาเลท ต้องให้ทีมระบบทำ</div>
+                                        ชนิดพาเลทผูกกับกติกาคู่ค้า ค่าเช่า ยอดทุกสาขา และการตรวจยอดทุกคืน จึงเพิ่มในโปรแกรมพร้อมกันทุกจุด (หน้านี้แสดงรายชื่อที่ใช้จริง {PALLET_TYPES.length} ชนิด)
+                                    </div>
+                                </div>
                                 {/* มือถือ */}
                                 <div className="md:hidden">
-                                    {pallets.map((p) => (
+                                    {PALLET_TYPES.map((p) => (
                                         <div key={p.id} className="pm-line">
                                             <ColorDot color={p.color} />
                                             <div className="min-w-0 flex-1">
@@ -331,9 +232,6 @@ const SettingsTab: React.FC = () => {
                                                 <div className="pm-sub">{p.id} · {materialTh(p.material)}</div>
                                             </div>
                                             <span className={`pm-pill ${p.isRental ? 'pm-p-warn' : 'pm-p-blue'}`}>{p.isRental ? 'เช่า' : 'ของบริษัท'}</span>
-                                            <button onClick={() => handleDelete('pallets', p.id, p.name)} aria-label="ลบชนิดพาเลท" title="ลบ" className={delBtn} style={delStyle}>
-                                                <Trash2 size={16} />
-                                            </button>
                                         </div>
                                     ))}
                                 </div>
@@ -347,22 +245,16 @@ const SettingsTab: React.FC = () => {
                                                 <th>วัสดุ</th>
                                                 <th>ประเภท</th>
                                                 <th style={{ textAlign: 'center' }}>สี</th>
-                                                <th style={{ textAlign: 'center' }}>ลบ</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {pallets.map((p) => (
+                                            {PALLET_TYPES.map((p) => (
                                                 <tr key={p.id}>
                                                     <td className="pm-sub" style={{ paddingLeft: 16, fontSize: 13 }}>{p.id}</td>
                                                     <td><b>{p.name}</b></td>
                                                     <td>{materialTh(p.material)}</td>
                                                     <td><span className={`pm-pill ${p.isRental ? 'pm-p-warn' : 'pm-p-blue'}`}>{p.isRental ? 'เช่า' : 'ของบริษัท'}</span></td>
                                                     <td style={{ textAlign: 'center' }}><span className="inline-flex justify-center"><ColorDot color={p.color} /></span></td>
-                                                    <td style={{ textAlign: 'center' }}>
-                                                        <button onClick={() => handleDelete('pallets', p.id, p.name)} aria-label="ลบชนิดพาเลท" title="ลบ" className={`${delBtn} mx-auto`} style={delStyle}>
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    </td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -404,7 +296,7 @@ const SettingsTab: React.FC = () => {
                                 ))}
                             </div>
                         ) : activeSection === 'thresholds' ? (
-                            <ThresholdsEditor branches={BRANCHES} pallets={pallets} />
+                            <ThresholdsEditor branches={BRANCHES} pallets={PALLET_TYPES} />
                         ) : activeSection === 'telegram' ? (
                             <div className="max-w-2xl" style={{ padding: 16 }}>
                                 <div className="pm-notice mb-5" style={{ background: 'var(--pm-blue-soft)', color: 'var(--pm-navy)' }}>
@@ -522,110 +414,6 @@ const SettingsTab: React.FC = () => {
                 </div>
             )}
 
-            {/* หน้าต่างเพิ่มข้อมูล */}
-            {isAddModalOpen && (
-                <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center md:p-4" style={{ background: 'rgba(11,31,94,.45)' }}>
-                    <div className="pm-page bg-white w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] rounded-t-2xl md:rounded-2xl shadow-2xl">
-                        <div className="flex justify-between items-center shrink-0" style={{ padding: '14px 16px', borderBottom: '1px solid var(--pm-line)' }}>
-                            <h2 className="pm-h flex items-center gap-2">
-                                <Plus size={20} style={{ color: 'var(--pm-blue)' }} />
-                                {activeSection === 'pallets' ? 'เพิ่มชนิดพาเลท' : 'เพิ่มสาขา / คู่ค้า'}
-                            </h2>
-                            <button
-                                aria-label="ปิด"
-                                onClick={() => setIsAddModalOpen(false)}
-                                className="w-11 h-11 rounded-xl grid place-items-center"
-                                style={{ color: 'var(--pm-muted)' }}
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <form onSubmit={activeSection === 'pallets' ? handleAddPallet : handleAddLocation} className="space-y-4 overflow-y-auto" style={{ padding: 16 }}>
-                            {activeSection === 'pallets' ? (
-                                <>
-                                    <div>
-                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">รหัส (ห้ามซ้ำ)</label>
-                                        <input required type="text" value={newPallet.id || ''} onChange={e => setNewPallet({ ...newPallet, id: e.target.value as any })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors" placeholder="เช่น plastic_blue" />
-                                    </div>
-                                    <div>
-                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ชื่อที่แสดง</label>
-                                        <input required type="text" value={newPallet.name || ''} onChange={e => setNewPallet({ ...newPallet, name: e.target.value })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors" placeholder="ชื่อพาเลท" />
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">วัสดุ</label>
-                                            <select aria-label="เลือกวัสดุ" value={newPallet.material} onChange={e => setNewPallet({ ...newPallet, material: e.target.value as any })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors">
-                                                <option value="wood">ไม้</option>
-                                                <option value="plastic">พลาสติก</option>
-                                                <option value="metal">เหล็ก</option>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ประเภท</label>
-                                            <select aria-label="เลือกประเภทพาเลท" value={newPallet.isRental ? 'rental' : 'owned'} onChange={e => setNewPallet({ ...newPallet, isRental: e.target.value === 'rental' })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors">
-                                                <option value="owned">ของบริษัท</option>
-                                                <option value="rental">เช่า</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">สี</label>
-                                        <div className="grid grid-cols-8 gap-2">
-                                            {[
-                                                'bg-red-600', 'bg-orange-500', 'bg-amber-400', 'bg-green-600',
-                                                'bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-gray-400'
-                                            ].map(color => (
-                                                <button
-                                                    key={color}
-                                                    type="button"
-                                                    onClick={() => setNewPallet({ ...newPallet, color })}
-                                                    className={`w-9 h-9 rounded-lg border-2 transition-all ${newPallet.color === color ? 'border-[#0B1F5E] scale-110 shadow-md' : 'border-transparent'
-                                                        } ${color}`}
-                                                    aria-label={`เลือกสี ${color}`}
-                                                />
-                                            ))}
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div>
-                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ชื่อสาขา / คู่ค้า</label>
-                                        <input required type="text" value={newLocation.name} onChange={e => setNewLocation({ ...newLocation, name: e.target.value })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors" placeholder="เช่น สาขาบางนา" />
-                                    </div>
-                                    <div>
-                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">กลุ่ม</label>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <button type="button" onClick={() => setNewLocation({ ...newLocation, type: 'internal', subType: 'BRANCH' })} className={`pm-chip ${newLocation.type === 'internal' ? 'pm-on' : ''}`}>ของบริษัท</button>
-                                            <button type="button" onClick={() => setNewLocation({ ...newLocation, type: 'external', subType: 'customer' })} className={`pm-chip ${newLocation.type === 'external' ? 'pm-on' : ''}`}>คู่ค้าภายนอก</button>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label className="block text-[13px] font-medium text-[#5B6785] mb-1.5">ประเภท</label>
-                                        <select aria-label="เลือกประเภทสถานที่" value={newLocation.subType} onChange={e => setNewLocation({ ...newLocation, subType: e.target.value })} className="w-full h-12 px-3.5 rounded-xl bg-white border-[1.5px] border-[#E3E8F2] text-[15px] text-[#16213E] focus:border-[#0A4FE0] outline-none transition-colors">
-                                            {newLocation.type === 'internal' ? (
-                                                <>
-                                                    <option value="BRANCH">สาขา</option>
-                                                    <option value="HUB">ศูนย์กระจายสินค้า</option>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <option value="customer">ลูกค้า</option>
-                                                    <option value="provider">ผู้ให้บริการ</option>
-                                                </>
-                                            )}
-                                        </select>
-                                    </div>
-                                </>
-                            )}
-                            <button type="submit" className="pm-btn pm-btn-primary w-full">
-                                <Save size={18} /> บันทึก
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };
