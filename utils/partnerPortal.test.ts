@@ -101,32 +101,36 @@ describe('buildPartnerPortalView', () => {
         expect(view.history.map(h => h.docNo)).toEqual(['NEW', 'OLD']);
     });
 
-    it('ซีโน่ตามทะเบียนจริง (17 พ.ย. 69): ยอดอย่างเดียว · ยอดบวกในระบบ = นีโอสยามต้องคืน (ตรงกับแดชบอร์ด)', () => {
+    it('ซีโน่ตามทะเบียนจริง (10 ธ.ค. 69): ซ่อนยอดคงค้าง ไม่ส่งตัวเลขรวมไปหน้าซีโน่เลย', () => {
         const txs = [
             tx({ docNo: 'EXT-IN-1', source: 'sino', dest: 'hub_nw', qty: 12, date: '2026-10-01T00:00:00.000Z' }),
             tx({ docNo: 'EXT-IN-1-AUTO', type: 'OUT', source: 'hub_nw', dest: 'sino', qty: 12 }),
             tx({ docNo: 'EXT-OUT-2', type: 'OUT', source: 'hub_nw', dest: 'sino', qty: 5 }),
-            // ยอดยกมา/ปรับยอดที่ทีมทำให้ตรงของจริง (dest = sino → ยอดระบบ +)
             tx({ docNo: 'ADJ-1', type: 'ADJUST', source: 'SYSTEM_ADJUSTMENT', dest: 'sino', qty: 300 }),
         ];
         const view = buildPartnerPortalView(txs, 'sino', TODAY)!;
-        expect(view.showTotals).toBe(true);
-        expect(view.balanceOnly).toBe(true);
-        const red = view.balances.find(b => b.palletId === 'loscam_red')!;
-        // ยอดเท่าแดชบอร์ดเป๊ะ และความหมาย = ต้องคืน
-        expect(red.balance).toBe(calculatePartnerBalance(txs, 'sino', 'loscam_red'));
-        expect(red.owed).toBe(red.balance);
-        expect(red.owed).toBe(-12 + 12 + 5 + 300);
-        // ไม่ส่งอายุค้าง และประวัติเฉพาะเอกสารจริง
+        expect(view.showTotals).toBe(false);
+        expect(view.balances).toEqual([]);
         expect(view.aging).toEqual([]);
         expect(view.history.map(h => h.docNo).sort()).toEqual(['EXT-IN-1', 'EXT-OUT-2']);
-        // ที่ส่งถึงหน้าเว็บ: มีแค่ยอดที่ต้องคืน ไม่มีรวมส่ง/คืน/ยอดดิบ
-        const pub = toPublicView(view);
+        expect(JSON.stringify(toPublicView(view))).not.toContain('owed');
+    });
+
+    it('โหมดยอดอย่างเดียว: ยอดติดลบ = นีโอสยามต้องคืน · คืนแล้วยอดต้องคืนลดลง (ไม่บวกเพิ่ม)', () => {
+        const partners = EXTERNAL_PARTNERS.map(p => (p.id === 'sino' ? { ...p, portalShowTotals: true, portalBalanceOnly: true } : p));
+        const borrowed = [tx({ source: 'sino', dest: 'kpp', qty: 40 })];
+        const before = buildPartnerPortalView(borrowed, 'sino', TODAY, partners)!.balances.find(b => b.palletId === 'loscam_red')!;
+        expect(before.balance).toBe(-40);
+        expect(before.owed).toBe(40);
+        const after = buildPartnerPortalView([...borrowed, tx({ docNo: 'RET', type: 'OUT', source: 'kpp', dest: 'sino', qty: 15 })], 'sino', TODAY, partners)!
+            .balances.find(b => b.palletId === 'loscam_red')!;
+        expect(after.owed).toBe(25);
+        const pub = toPublicView(buildPartnerPortalView(borrowed, 'sino', TODAY, partners)!);
         expect(Object.keys(pub.balances[0]).sort()).toEqual(['owed', 'palletId', 'palletName']);
     });
 
-    it('ค่าเริ่มต้น (ไม่ตั้ง portalOwedWhenPositive): ยอดลบ = ต้องคืน ตามสูตรเดิม', () => {
-        const partners = EXTERNAL_PARTNERS.map(p => (p.id === 'sino' ? { ...p, portalShowTotals: true, portalBalanceOnly: false, portalOwedWhenPositive: undefined } : p));
+    it('ค่าเริ่มต้น: ยอดลบ = ต้องคืน ตามสูตรเดิม', () => {
+        const partners = EXTERNAL_PARTNERS.map(p => (p.id === 'sino' ? { ...p, portalShowTotals: true, portalBalanceOnly: false } : p));
         const view = buildPartnerPortalView([tx({ source: 'sino', dest: 'kpp', qty: 40 })], 'sino', TODAY, partners)!;
         const red = view.balances.find(b => b.palletId === 'loscam_red')!;
         expect(red.balance).toBe(-40);

@@ -26,11 +26,12 @@ export const BRANCHES: Branch[] = [
 
 export const EXTERNAL_PARTNERS: Partner[] = [
   { id: 'neo_corp', name: 'บ. นีโอ คอร์ปอเรท', type: 'customer', allowedPallets: ['loscam_red'], rentalFee: 0, gracePeriod: 0, branchRestriction: { in: 'all', out: 'none' } },
-  // หน้าซีโน่ (คุณเท็นยืนยัน 17 พ.ย. 69 ด้วยภาพแดชบอร์ด): ยอดระบบ แดง 500 / ฟ้า 427 = "ยอดที่นีโอสยามต้องคืนซีโน่"
-  //   portalShowTotals + portalBalanceOnly = แสดงเฉพาะยอดที่ต้องคืน (ไม่แสดงรวมส่ง/คืน/อายุค้าง ซึ่งบวกลบไม่ตรงเพราะปรับยอดรายเดือน)
-  //   portalOwedWhenPositive = ยอดเป็นบวกคือต้องคืน ตามที่ทีมอ่านบนแดชบอร์ด
+  // หน้าซีโน่ : ซ่อนยอดคงค้าง (คุณเท็นเลือก 10 ธ.ค. 69) จนกว่าทีมจะนับ / กระทบยอดกับซีโน่แล้วลงยอดตั้งต้นใหม่
+  //   ยอดระบบ ณ 10 ธ.ค. (แดง +1,668 / ฟ้า +818) ผิด เพราะรายการคืนอัตโนมัติ -AUTO ที่ NW ไม่ใช่การคืนจริง
+  //   ความหมายยอด (คุณเท็นยืนยัน 10 ธ.ค. 69) : ยอดติดลบ = นีโอสยามยืมอยู่ / ต้องคืน · คืนแล้วหนี้ลด
+  //   portalBalanceOnly = ตอนเปิดยอดอีกครั้ง แสดงเฉพาะยอดที่ต้องคืน
   //   คืนซีโน่ได้ที่ NW · เชียงใหม่ · กำแพงเพชร · พิษณุโลก · แม่สอด (คุณเท็นตัดสิน 28 ต.ค. 69 · สาย 3 คืนไม่ได้ · EKP เลิกแล้ว)
-  { id: 'sino', name: 'บ. ซีโน-แปซิฟิค', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], rentalFee: 1.0, gracePeriod: 10, branchRestriction: { in: 'all', out: ['hub_nw', 'cm', 'kpp', 'plk', 'ms'] }, portalShowTotals: true, portalBalanceOnly: true, portalOwedWhenPositive: true },
+  { id: 'sino', name: 'บ. ซีโน-แปซิฟิค', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], rentalFee: 1.0, gracePeriod: 10, branchRestriction: { in: 'all', out: ['hub_nw', 'cm', 'kpp', 'plk', 'ms'] }, portalShowTotals: false, portalBalanceOnly: true },
   // ล่ำสูง : รับเข้าเฉพาะสาย 3 · คืนได้ที่สาย 3 และ NW (ตรงกับฟอร์มเดิมและข้อมูลจริง 2 ธ.ค. 69 : รับเข้า 378 ครั้งที่สาย 3 เท่านั้น)
   { id: 'lamsoon', name: 'บ. ล่ำสูง', type: 'provider', allowedPallets: ['loscam_red'], branchRestriction: { in: ['sai3'], out: ['sai3', 'hub_nw'] } },
   { id: 'ufc', name: 'บ. UFC', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], branchRestriction: { in: ['sai3'], out: ['sai3'] } },

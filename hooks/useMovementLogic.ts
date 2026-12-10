@@ -11,7 +11,7 @@ import { bangkokDate } from '../utils/ledger';
 export const askCancelReason = async (docNo: string): Promise<string | null> => {
     const result = await Swal.fire({
         title: 'ยืนยันการยกเลิกเอกสาร?',
-        html: `ยกเลิก <b>${docNo}</b> ทั้งใบ · ยอดสต็อกจะถูกคืนอัตโนมัติ<br/><small>ใบรับซีโน่ที่ NW : ใบคืนอัตโนมัติถูกยกเลิกไปพร้อมกัน</small>`,
+        html: `ยกเลิก <b>${docNo}</b> ทั้งใบ · ยอดสต็อกจะถูกคืนอัตโนมัติ<br/><small>ใบรับซีโน่ที่ NW รุ่นเก่า (ก่อน 10 ธ.ค. 69) : ใบคืนอัตโนมัติถูกยกเลิกไปพร้อมกัน</small>`,
         icon: 'warning',
         input: 'text',
         inputPlaceholder: 'เหตุผลการยกเลิก เช่น บันทึกผิดสาขา',
@@ -289,7 +289,6 @@ export function useMovementLogic(selectedBranch: BranchId, transactions: Transac
 
         try {
             setIsProcessing(true);
-            // ใบรับซีโน่ที่ NW : ใบคืนอัตโนมัติบันทึกในคำสั่งเดียวกัน (ทำที่ StockContext ทุกหน้า)
             const savedDocNo = await addMovementBatch({
                 type: data.type, source: data.source, dest: data.dest, items: data.items, date: data.date,
                 carRegistration: data.carRegistration, vehicleType: data.vehicleType, driverName: data.driverName,

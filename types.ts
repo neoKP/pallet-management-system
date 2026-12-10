@@ -99,11 +99,6 @@ export interface Partner {
    * ใช้เมื่อยอดในระบบถูกทีมปรับให้ตรงของจริงเป็นระยะ ตัวเลขส่วนประกอบจึงบวกลบไม่ตรงยอด
    */
   portalBalanceOnly?: boolean;
-  /**
-   * ความหมายของยอดระบบที่ทีมใช้จริงบนแดชบอร์ด: true = ยอดเป็นบวก คือ "นีโอสยามต้องคืน"
-   * (ค่าเริ่มต้นตามคอมเมนต์สูตรเดิม: ยอดเป็นลบ = ยืมอยู่)
-   */
-  portalOwedWhenPositive?: boolean;
   branchRestriction?: {
     in: 'all' | 'none' | string[];  // Branches allowed for IN transactions
     out: 'all' | 'none' | string[]; // Branches allowed for OUT transactions

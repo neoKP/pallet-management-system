@@ -77,9 +77,9 @@ export const checkMovement = (m: { source: string; dest: string; palletIds: Pall
     return null;
 };
 
-/** ซีโน่รับเข้าที่ NW : ระบบเดิมบันทึกคืนซีโน่อัตโนมัติ (-AUTO) — คงไว้ตามที่ทีมใช้ (D2) แต่ทำในคำสั่งเดียวกัน */
-export const needsSinoAutoReturn = (m: { type: string; source: string; dest: string }): boolean =>
-    m.type === 'IN' && m.source === 'sino' && m.dest === 'hub_nw';
+// ซีโน่รับเข้าที่ NW : เลิกบันทึก "คืนซีโน่อัตโนมัติ" (-AUTO) แล้ว (คุณเท็นเลือก 10 ธ.ค. 69 แทน D2 เดิม)
+// เหตุผล : ไม่ใช่การคืนจริง → ยอดค้างซีโน่ลดเกินจริงจนเป็นบวก และสต็อก NW ขาดจนทีมต้องเพิ่มยอดด้วยมือทุกเดือน
+// แถว -AUTO เก่ายังอยู่ในประวัติ / ยังยกเลิกคู่กับใบต้นทางได้ (stockMutation.createCancelMutator)
 
 /** ทิศทางของใบ : branch→branch = โอน (รอรับ) · เกี่ยวกับคู่ค้า = เสร็จทันที */
 export const movementStatus = (source: string, dest: string): 'PENDING' | 'COMPLETED' =>

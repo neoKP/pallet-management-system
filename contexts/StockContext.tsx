@@ -23,7 +23,7 @@ import {
     MutationResult,
 } from '../utils/stockMutation';
 import { bangkokDate, docDateToTimestamp, newDocMarker, validateDocDate } from '../utils/ledger';
-import { checkMovement, docPrefix, movementStatus, needsSinoAutoReturn } from '../utils/movementRules';
+import { checkMovement, docPrefix, movementStatus } from '../utils/movementRules';
 import { ensureActorName } from '../utils/actorName';
 
 export interface MovementInput {
@@ -232,7 +232,7 @@ export const StockProvider: React.FC<StockProviderProps> = ({ children }) => {
      *   2. ตรวจวันที่เอกสารตามสิทธิ์ (ผู้ใช้สาขา = วันนี้ · Admin ย้อนได้ 7 วัน)
      *   3. ถามชื่อผู้ทำ · ใส่รหัสการกด (กันซ้ำ)
      *   4. ออกเลขเอกสาร + ตรวจของพอ + หัก / บวกยอด ในคำสั่งเดียวกับข้อมูลสด
-     *   5. ซีโน่รับเข้า NW : ใบคืนอัตโนมัติบันทึกพร้อมกันในคำสั่งเดียว (D2)
+     *   5. ซีโน่รับเข้า NW : ไม่สร้างใบคืนอัตโนมัติแล้ว (10 ธ.ค. 69) — ยอดค้างลดเมื่อคืนจริงเท่านั้น
      */
     const addMovementBatch = useCallback(async (data: MovementInput): Promise<string | undefined> => {
         const items = (data.items || []).filter(i => i && i.palletId && Number(i.qty) > 0)
@@ -271,18 +271,8 @@ export const StockProvider: React.FC<StockProviderProps> = ({ children }) => {
             });
             return t;
         };
+        // ซีโน่รับเข้าที่ NW ไม่สร้าง "คืนอัตโนมัติ" แล้ว (10 ธ.ค. 69) — นับเฉพาะใบคืนจริง
         const rows = items.map((it, i) => base(it.palletId, it.qty, i));
-        if (needsSinoAutoReturn(data)) {
-            items.forEach((it, i) => {
-                rows.push({
-                    ...base(it.palletId, it.qty, items.length + i),
-                    type: 'OUT', status: 'COMPLETED', source: 'hub_nw', dest: 'sino',
-                    docNo: data.docNo ? `${data.docNo}-AUTO` : newDocMarker(prefix, docDate, '-AUTO'),
-                    autoOf: marker,
-                    note: 'คืนซีโน่อัตโนมัติ (บันทึกพร้อมใบรับ)',
-                });
-            });
-        }
 
         const result: MutationResult = {};
         await firebaseService.commitStockMutation(createMovementMutator(rows, { clientKey: newClientKey(), result }));

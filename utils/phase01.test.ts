@@ -2,6 +2,8 @@
  * เทสต์แผนพัฒนาระบบพาเลท ระยะ 0–1 (2 ธ.ค. 69) — เรียกโค้ดจริงทุกข้อ และทุกข้อล้มกับโค้ดเดิม
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Stock, Transaction, PalletId } from '../types';
 import {
     createMovementMutator,
@@ -20,7 +22,7 @@ import {
     bangkokDate, validateDocDate, docDateToTimestamp, allocateDocNos, newDocMarker, nextRunning,
     makeCheckpoint, replayStock, diffStock, findDuplicateDocNos,
 } from './ledger';
-import { checkMovement, isPartnerAllowedAtBranch, needsSinoAutoReturn, docPrefix } from './movementRules';
+import { checkMovement, isPartnerAllowedAtBranch, docPrefix } from './movementRules';
 import { calculatePartnerBalance } from './businessLogic';
 import { AUTHORIZED_USERS } from '../constants';
 import { parseClaims, claimsForAccount } from './authClaims';
@@ -233,7 +235,7 @@ describe('P1-7 ยกเลิกเอกสาร', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('P1-8 ซีโน่รับเข้า NW + คืนอัตโนมัติ ในคำสั่งเดียว', () => {
+describe('P1-8 ใบคืนซีโน่อัตโนมัติรุ่นเก่า (สร้างก่อน 10 ธ.ค. 69) ยังยกเลิกคู่กันได้', () => {
     const sinoIn = (qty: number, id = 1): Transaction[] => {
         const marker = newDocMarker('EXT-IN', '2026-12-02');
         return [
@@ -264,9 +266,21 @@ describe('P1-8 ซีโน่รับเข้า NW + คืนอัตโ�
         expect(r.txs.every(t => t.status === 'CANCELLED')).toBe(true);
         expect(r.stock.hub_nw.loscam_red).toBe(5);
     });
-    it('ตรวจว่าใบไหนต้องคืนอัตโนมัติ', () => {
-        expect(needsSinoAutoReturn({ type: 'IN', source: 'sino', dest: 'hub_nw' })).toBe(true);
-        expect(needsSinoAutoReturn({ type: 'IN', source: 'sino', dest: 'cm' })).toBe(false);
+});
+
+describe('ซีโน่รับเข้า NW ไม่สร้างใบคืนอัตโนมัติแล้ว (คุณเท็นเลือก 10 ธ.ค. 69)', () => {
+    it('หน้าบันทึกรับ-ส่ง (StockContext) ไม่สร้างแถว -AUTO / autoOf อีก', () => {
+        const src = readFileSync(resolve(__dirname, '../contexts/StockContext.tsx'), 'utf8');
+        expect(src).not.toMatch(/'-AUTO'|autoOf:/);
+    });
+    it('รับซีโน่ที่ NW 18 ตัว → สต็อก NW +18 · ยอดค้างซีโน่ -18 (ติดลบ = ยืมอยู่) · คืนจริง 10 → ค้างเหลือ -8', () => {
+        const d = db(makeStock({ hub_nw: { loscam_red: 0 } }));
+        d.run(createMovementMutator([tx({ id: 1, docNo: newDocMarker('EXT-IN', '2026-12-10'), type: 'IN', status: 'COMPLETED', source: 'sino', dest: 'hub_nw', qty: 18 })]));
+        expect(d.stock.hub_nw.loscam_red).toBe(18);
+        expect(calculatePartnerBalance(d.txs, 'sino', 'loscam_red' as PalletId)).toBe(-18);
+        d.run(createMovementMutator([tx({ id: 2, docNo: newDocMarker('EXT-OUT', '2026-12-10'), type: 'OUT', status: 'COMPLETED', source: 'hub_nw', dest: 'sino', qty: 10 })]));
+        expect(d.stock.hub_nw.loscam_red).toBe(8);
+        expect(calculatePartnerBalance(d.txs, 'sino', 'loscam_red' as PalletId)).toBe(-8);
     });
 });
 
