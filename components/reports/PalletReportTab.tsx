@@ -3,6 +3,7 @@ import { Package, Users, Building2, ChevronDown, ChevronUp, TrendingUp, AlertTri
 import { Stock, Transaction, BranchId, PalletId } from '../../types';
 import { BRANCHES, PALLET_TYPES, EXTERNAL_PARTNERS } from '../../constants';
 import { calculatePartnerBalance } from '../../utils/businessLogic';
+import { splitProviderBalances } from '../../utils/partnerDebt';
 import { PALLET_DOT, PALLET_SHORT } from '../../utils/palletUi';
 
 interface PalletReportTabProps {
@@ -155,22 +156,9 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
       });
     });
 
-    const providerDebts: { partnerId: string; name: string; palletId: string; qty: number }[] = [];
-    group.providerPartners.forEach(partnerId => {
-      const partner = EXTERNAL_PARTNERS.find(p => p.id === partnerId);
-      if (!partner) return;
-      group.pallets.forEach(palletId => {
-        const balance = calculatePartnerBalance(transactions, partnerId, palletId);
-        if (balance !== 0) {
-          providerDebts.push({
-            partnerId,
-            name: partner.name,
-            palletId,
-            qty: Math.abs(balance),
-          });
-        }
-      });
-    });
+    // ยอดติดลบ = ยืมอยู่ (ต้องคืน) · ยอดบวก = คืนเกินในระบบ ไม่ใช่ยอดยืม (แยกแสดงให้ตรวจเอกสาร)
+    const { owed: providerDebts, overReturned: providerOverReturned } =
+      splitProviderBalances(transactions, group.providerPartners, group.pallets);
 
     const totalCustomerDebt = customerDebts.reduce((s, d) => s + d.qty, 0);
     const totalProviderDebt = providerDebts.reduce((s, d) => s + d.qty, 0);
@@ -224,6 +212,7 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
       customerDebts,
       totalCustomerDebt,
       providerDebts,
+      providerOverReturned,
       totalProviderDebt,
       weHave,
       totalBorrowed,
@@ -238,7 +227,7 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
     };
   }, [group, stock, transactions]);
 
-  const hasData = data.weHave > 0 || data.maintenanceQty > 0 || data.totalProviderDebt > 0;
+  const hasData = data.weHave > 0 || data.maintenanceQty > 0 || data.totalProviderDebt > 0 || data.providerOverReturned.length > 0;
   const stripe = PALLET_DOT[group.pallets[0]] || '#0A4FE0';
   const netBad = data.netBalance < 0;
 
@@ -349,6 +338,21 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
               </div>
             )}
 
+            {/* 2c : ยอดคู่ค้าเป็นบวก = คืนเกินในระบบ (ไม่นับเป็นยอดยืม) */}
+            {data.providerOverReturned.length > 0 && (
+              <div className="rounded-xl px-3 py-2" style={{ background: '#FFF7E6', border: '1px solid #FBE3B5', color: '#8A4B00', fontSize: 13 }}>
+                <div className="flex items-start gap-2">
+                  <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
+                  <span>
+                    ยอดคู่ค้าเป็นบวก (ในระบบคืนมากกว่าที่รับ) :{' '}
+                    {data.providerOverReturned.map(d => `${d.name} ${PALLET_SHORT[d.palletId as PalletId] || d.palletId} +${d.qty.toLocaleString()}`).join(' · ')}
+                    {' '}— ยอดนี้ไม่นับใน "ยืมมาทั้งหมด" และ "ยอดสุทธิ" อาจมีเอกสารรับไม่ได้บันทึก หรือคืนผิดคู่ค้า ·
+                    ตรวจเอกสารรับ / คืน แล้วแก้ที่เมนู ตั้งค่า → ปรับยอด (Admin) ให้ตรงยอดที่คู่ค้ายืนยัน (ติดลบ = เรายังต้องคืน)
+                  </span>
+                </div>
+              </div>
+            )}
+
             {/* 3 : สรุป ถือครอง − ยืม = สุทธิ */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               <div className="rounded-2xl" style={{ padding: 14, background: 'var(--pm-ok-soft)' }}>
@@ -373,6 +377,11 @@ const PalletGroupReport: React.FC<PalletGroupReportProps> = ({ group, stock, tra
                   {data.totalProviderDebt > 0 && sumRow(<Package size={14} color="var(--pm-warn)" />, 'จากผู้ให้เช่า (มีค่าเช่า)', data.totalProviderDebt)}
                   {data.totalCustomerDebt > 0 && sumRow(<Users size={14} color="var(--pm-blue)" />, 'จากลูกค้า (ไม่มีค่าเช่า)', data.totalCustomerDebt)}
                   {data.totalBorrowed === 0 && <div className="pm-sub" style={{ fontSize: 13 }}>ไม่มียอดยืม</div>}
+                  {data.providerOverReturned.length > 0 && (
+                    <div className="pm-sub" style={{ fontSize: 13, color: '#8A4B00' }}>
+                      ไม่นับยอดคู่ค้าที่เป็นบวก (รอตรวจ) +{data.providerOverReturned.reduce((s, d) => s + d.qty, 0).toLocaleString()} ตัว
+                    </div>
+                  )}
                 </div>
               </div>
 

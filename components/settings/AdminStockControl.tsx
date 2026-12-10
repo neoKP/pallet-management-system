@@ -10,6 +10,7 @@ import { format } from 'date-fns';
 import { calculatePartnerBalance } from '../../utils/businessLogic';
 import { ADJUST_REF_MAX_LENGTH, ADJUST_REF_MIN_LENGTH } from '../../utils/auditControls';
 import { AuditToolsPanel } from './AuditToolsPanel';
+import { isBorrowFromPartner, partnerAdjustSignError } from '../../utils/partnerDebt';
 
 
 interface AdminStockControlProps {
@@ -54,6 +55,11 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
 
     const handleAdjust = async (targetId: string, palletId: PalletId, currentQty: number) => {
         let extraInfoHtml = '';
+        // คู่ค้าที่เรายืมพาเลทมา : ยอดติดลบ = เรายังต้องคืน (สูตร getPartnerBalanceContribution)
+        // กันพิมพ์ยอดค้างเป็นบวก ซึ่งระบบจะอ่านว่า "คืนเกิน" และไม่นับเป็นยอดยืม
+        const signHintHtml = isBorrowFromPartner(targetId)
+            ? `<div class="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[13px] text-amber-800">ยอดคู่ค้า : <b>ติดลบ = เรายังต้องคืน</b> เช่น ค้างคืน 500 ตัว ให้ใส่ <b>-500</b> · คืนครบแล้วใส่ 0</div>`
+            : '';
 
         // Special logic to show breakdown for Loscam Main Account
         if (targetId === 'loscam_wangnoi' && palletId === 'loscam_red') {
@@ -89,6 +95,7 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
             html:
                 `<div class="text-left space-y-4">
                     ${extraInfoHtml}
+                    ${signHintHtml}
                     <p class="text-xs text-slate-500 mb-4">ปรับปรุงสต๊อกของ: <b>${[...BRANCHES, ...EXTERNAL_PARTNERS, { id: 'loscam_wangnoi', name: 'Loscam (Main Account)' }].find(e => e.id === targetId)?.name}</b><br/>ประเภทพาเลท: <b>${PALLET_TYPES.find(p => p.id === palletId)?.name}</b></p>
                     <label class="block text-sm font-bold text-slate-700 mb-1">ยอดปัจจุบัน: ${currentQty}</label>
                     <input id="swal-new-qty" type="number" class="swal2-input w-full m-0" placeholder="ระบุจำนวนที่ถูกต้อง (ยอดใหม่)" value="${currentQty}">
@@ -133,11 +140,21 @@ export const AdminStockControl: React.FC<AdminStockControlProps> = ({ userName }
                     Swal.showValidationMessage('กรุณากรอกจำนวนและเหตุผล (อย่างน้อย 5 ตัวอักษร)');
                     return false;
                 }
+                const newQty = Number(newQtyStr);
+                if (!Number.isInteger(newQty)) {
+                    Swal.showValidationMessage('ยอดใหม่ต้องเป็นจำนวนเต็ม');
+                    return false;
+                }
+                const signError = partnerAdjustSignError(targetId, newQty);
+                if (signError) {
+                    Swal.showValidationMessage(signError);
+                    return false;
+                }
                 if (!isInitial && referenceDocNo.length < ADJUST_REF_MIN_LENGTH) {
                     Swal.showValidationMessage('กรุณาระบุเลขที่อ้างอิง เช่น เลขที่ CAR/PAR หรือเลขที่ใบตรวจนับ');
                     return false;
                 }
-                return { newQty: parseInt(newQtyStr), reason, isInitial, customDate, referenceDocNo };
+                return { newQty, reason, isInitial, customDate, referenceDocNo };
             }
         });
 

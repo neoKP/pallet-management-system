@@ -7,6 +7,7 @@ import * as firebaseService from '../services/firebase';
 import * as telegramService from '../services/telegramService';
 import { calculatePartnerBalance } from '../utils/businessLogic';
 import { validateAdjustReference } from '../utils/auditControls';
+import { partnerAdjustSignError } from '../utils/partnerDebt';
 import {
     createMovementMutator,
     createConfirmReceiveMutator,
@@ -434,6 +435,9 @@ export const StockProvider: React.FC<StockProviderProps> = ({ children }) => {
                 branchId: data.targetId, palletId: data.palletId, newQty: data.newQty, expectedQty, tx,
             }));
         } else {
+            // คู่ค้าที่เรายืมมา ยอดต้องเป็น 0 หรือติดลบ — กันซ้ำนอกจากฟอร์ม (กันพิมพ์ยอดค้างเป็นบวก)
+            const signError = partnerAdjustSignError(data.targetId, data.newQty);
+            if (signError) throw new StockValidationError(signError);
             // ยอดคู่ค้าคำนวณจากรายการเคลื่อนไหว ไม่มีช่องสต็อก — คิดจากรายการสดในคำสั่งเดียวกัน
             // (เดิมคิดจากรายการบนจอ ถ้ามีรายการเข้ามาระหว่างกรอก ส่วนต่างจะผิด)
             const expectedQty = data.expectedQty ?? calculatePartnerBalance(transactions, data.targetId, data.palletId);

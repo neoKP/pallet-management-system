@@ -462,7 +462,8 @@ export const getAgingRentalAnalysis = (transactions: Transaction[], today: Date 
                     .reduce((sum, t) => sum + t.qty, 0);
 
                 let vReturn = returnsCount;
-                const absBalance = Math.abs(balance);
+                // ยอดติดลบ = ยืมอยู่ · ยอดบวก (คืนเกินในระบบ) ไม่ใช่ยอดยืม ห้ามนับเป็นยอดเช่า / ขั้นราคา
+                const absBalance = Math.max(0, -balance);
                 const dailyRate = pId === 'loscam_wangnoi'
                     ? (absBalance > 3000 ? 1.12 : absBalance > 2000 ? 1.19 : 1.40)
                     : 1.0;
