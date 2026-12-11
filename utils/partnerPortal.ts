@@ -73,6 +73,8 @@ export interface PartnerPortalView {
     aging: PartnerAgingRow[];
     /** จำนวนวันฟรีของคู่ค้า (จากทะเบียนคู่ค้า) */
     graceDays: number;
+    /** วันที่กระทบยอดร่วมกันล่าสุด (Partner.portalReconciledAt) — ไม่มี = undefined */
+    reconciledAt?: string;
 }
 
 /**
@@ -87,12 +89,16 @@ export type PartnerPortalPublicView = Omit<PartnerPortalView, 'partner' | 'balan
     balances: PartnerPublicBalance[];
 };
 
-/** ตัดข้อมูลที่หน้าคู่ค้าไม่ต้องใช้ — โหมดยอดอย่างเดียวส่งแค่ยอดที่ต้องคืน */
+/**
+ * ตัดข้อมูลที่หน้าคู่ค้าไม่ต้องใช้ — โหมดยอดอย่างเดียวส่งแค่ยอดที่ต้องคืน
+ * โหมดยอดอย่างเดียว : ยอดในระบบเป็นบวก (คืนเกิน) = ข้อมูลที่เรายังต้องตรวจเอง (ดู utils/partnerDebt.ts)
+ * จึงไม่ส่งยอด "คืนเกิน" ให้คู่ค้าเห็น ส่ง owed = 0 แทน (หน้าจอแสดง "ไม่มียอดค้าง")
+ */
 export const toPublicView = (view: PartnerPortalView): PartnerPortalPublicView => ({
     ...view,
     partner: { id: view.partner.id, name: view.partner.name },
     balances: view.balances.map(b => (view.balanceOnly
-        ? { palletId: b.palletId, palletName: b.palletName, owed: b.owed }
+        ? { palletId: b.palletId, palletName: b.palletName, owed: Math.max(0, b.owed) }
         : { palletId: b.palletId, palletName: b.palletName, owed: b.owed, received: b.received, returned: b.returned })),
 });
 
@@ -171,6 +177,9 @@ export const buildPartnerPortalView = (
         return { partner, showTotals, balanceOnly: false, balances: [], history, aging: [], graceDays: partner.gracePeriod ?? 0 };
     }
 
+    // วันที่กระทบยอดร่วมกัน (ส่งเฉพาะเมื่อแสดงยอด และตั้งค่าเป็น YYYY-MM-DD ถูกรูปแบบ)
+    const reconciled = /^\d{4}-\d{2}-\d{2}$/.test(partner.portalReconciledAt ?? '') ? { reconciledAt: partner.portalReconciledAt } : {};
+
     const balances: PartnerBalanceRow[] = pallets.map(palletId => {
         let received = 0, returned = 0, balance = 0;
         for (const h of all) {
@@ -186,7 +195,7 @@ export const buildPartnerPortalView = (
         // ยอดอย่างเดียว: ยอดตรงกับแดชบอร์ด แต่ส่วนประกอบ (รวมส่ง/คืน/อายุค้าง) บวกลบไม่ตรงเพราะมีการปรับยอด
         // จึงไม่ส่งไป และประวัติแสดงเฉพาะเอกสารรับ-คืนจริง
         const history = all.filter(h => h.kind === 'RECEIVE' || h.kind === 'RETURN');
-        return { partner, showTotals, balanceOnly, balances, history, aging: [], graceDays: partner.gracePeriod ?? 0 };
+        return { partner, showTotals, balanceOnly, balances, history, aging: [], graceDays: partner.gracePeriod ?? 0, ...reconciled };
     }
 
     // อายุค้าง ใช้ผลจากรายงาน Aging เดิมของระบบ (ตัดช่องเงินออก)
@@ -212,6 +221,7 @@ export const buildPartnerPortalView = (
         history: all,
         aging,
         graceDays: partner.gracePeriod ?? 0,
+        ...reconciled,
     };
 };
 

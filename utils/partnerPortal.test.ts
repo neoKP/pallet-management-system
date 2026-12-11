@@ -101,19 +101,41 @@ describe('buildPartnerPortalView', () => {
         expect(view.history.map(h => h.docNo)).toEqual(['NEW', 'OLD']);
     });
 
-    it('ซีโน่ตามทะเบียนจริง (10 ธ.ค. 69): ซ่อนยอดคงค้าง ไม่ส่งตัวเลขรวมไปหน้าซีโน่เลย', () => {
+    it('ซีโน่ตามทะเบียนจริง (เปิดยอด 11 ธ.ค. 69): เฉพาะยอดที่ต้องคืน (รวมยอดตั้งต้น) · ไม่มีรวมส่ง/คืน/อายุค้าง · ประวัติเฉพาะเอกสารจริง', () => {
         const txs = [
             tx({ docNo: 'EXT-IN-1', source: 'sino', dest: 'hub_nw', qty: 12, date: '2026-10-01T00:00:00.000Z' }),
             tx({ docNo: 'EXT-IN-1-AUTO', type: 'OUT', source: 'hub_nw', dest: 'sino', qty: 12 }),
             tx({ docNo: 'EXT-OUT-2', type: 'OUT', source: 'hub_nw', dest: 'sino', qty: 5 }),
-            tx({ docNo: 'ADJ-1', type: 'ADJUST', source: 'SYSTEM_ADJUSTMENT', dest: 'sino', qty: 300 }),
+            // ยอดตั้งต้นใหม่แบบเดียวกับ ADJ-20261210-004 (ลดยอดคู่ค้า = ค้างเพิ่ม)
+            tx({ docNo: 'ADJ-1', type: 'ADJUST', source: 'sino', dest: 'SYSTEM_ADJUSTMENT', qty: 661 }),
         ];
         const view = buildPartnerPortalView(txs, 'sino', TODAY)!;
-        expect(view.showTotals).toBe(false);
-        expect(view.balances).toEqual([]);
+        expect(view.showTotals).toBe(true);
+        expect(view.balanceOnly).toBe(true);
+        // -12 + 12 + 5 - 661 = -656 → ต้องคืน 656
+        expect(view.balances.find(b => b.palletId === 'loscam_red')!.owed).toBe(656);
         expect(view.aging).toEqual([]);
         expect(view.history.map(h => h.docNo).sort()).toEqual(['EXT-IN-1', 'EXT-OUT-2']);
-        expect(JSON.stringify(toPublicView(view))).not.toContain('owed');
+        const publicView = toPublicView(view);
+        // ส่งออกจริงมีแค่ 3 ช่อง (ไม่มียอดภายใน balance / รวมส่ง / รวมคืน) · ฟ้าไม่มีรายการ = 0 ไม่ใช่ -0
+        expect(publicView.balances.map(b => Object.keys(b).sort())).toEqual([['owed', 'palletId', 'palletName'], ['owed', 'palletId', 'palletName']]);
+        expect(Object.is(publicView.balances.find(b => b.palletId === 'loscam_blue')!.owed, 0)).toBe(true);
+        expect(publicView.reconciledAt).toBe('2026-12-10');
+        const pub = JSON.stringify(publicView);
+        expect(pub).not.toContain('"balance"');
+        expect(pub).not.toContain('received');
+        expect(pub).not.toContain('returned');
+        expect(pub).not.toContain('ADJ-1');
+        expect(pub).not.toContain('-AUTO');
+    });
+
+    it('โหมดยอดอย่างเดียว: ยอดในระบบเป็นบวก (คืนเกิน) → ส่งให้คู่ค้า owed 0 ไม่ส่งยอดคืนเกิน · วันกระทบยอดผิดรูปแบบไม่ส่ง', () => {
+        const partners = EXTERNAL_PARTNERS.map(p => (p.id === 'sino' ? { ...p, portalShowTotals: true, portalBalanceOnly: true, portalReconciledAt: '10/12/2569' } : p));
+        const view = buildPartnerPortalView([tx({ type: 'OUT', source: 'hub_nw', dest: 'sino', qty: 25 })], 'sino', TODAY, partners)!;
+        expect(view.balances.find(b => b.palletId === 'loscam_red')!.owed).toBe(-25); // ภายในยังเห็นยอดจริง
+        const pub = toPublicView(view);
+        expect(pub.balances.find(b => b.palletId === 'loscam_red')!.owed).toBe(0);
+        expect(pub.reconciledAt).toBeUndefined();
     });
 
     it('โหมดยอดอย่างเดียว: ยอดติดลบ = นีโอสยามต้องคืน · คืนแล้วยอดต้องคืนลดลง (ไม่บวกเพิ่ม)', () => {

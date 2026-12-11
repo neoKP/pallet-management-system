@@ -352,7 +352,12 @@ const PartnerPortal: React.FC<PartnerPortalProps> = ({ currentUser, onLogout, on
                                         </>
                                     )}
                                     {view.balanceOnly && (
-                                        <p className="mt-3 text-sm text-slate-500">ยอดตามบัญชีของนีโอสยาม ณ เวลาที่แสดง</p>
+                                        <p className="mt-3 text-sm text-slate-500">
+                                            ยอดตามบัญชีของนีโอสยาม ณ เวลาที่แสดง
+                                            {formatThaiShortDate(view.reconciledAt) && (
+                                                <> · คิดจากยอดคงค้างที่กระทบร่วมกัน ณ {formatThaiShortDate(view.reconciledAt)} บวกเอกสารรับ-คืนหลังจากนั้น</>
+                                            )}
+                                        </p>
                                     )}
                                 </div>
                             );

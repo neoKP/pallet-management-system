@@ -26,12 +26,15 @@ export const BRANCHES: Branch[] = [
 
 export const EXTERNAL_PARTNERS: Partner[] = [
   { id: 'neo_corp', name: 'บ. นีโอ คอร์ปอเรท', type: 'customer', allowedPallets: ['loscam_red'], rentalFee: 0, gracePeriod: 0, branchRestriction: { in: 'all', out: 'none' } },
-  // หน้าซีโน่ : ซ่อนยอดคงค้าง (คุณเท็นเลือก 10 ธ.ค. 69) จนกว่าทีมจะนับ / กระทบยอดกับซีโน่แล้วลงยอดตั้งต้นใหม่
-  //   ยอดระบบ ณ 10 ธ.ค. (แดง +1,668 / ฟ้า +818) ผิด เพราะรายการคืนอัตโนมัติ -AUTO ที่ NW ไม่ใช่การคืนจริง
+  // หน้าซีโน่ : แสดงเฉพาะยอด "นีโอสยามต้องคืน" (คุณเท็นอนุญาตเปิด 11 ธ.ค. 69)
+  //   ยอดตั้งต้นจากทีม 10 ธ.ค. 69 : ADJ-20261210-004 แดง -656 · ADJ-20261210-005 ฟ้า -185 (ล้างยอดคืนอัตโนมัติ -AUTO ที่นับซ้ำ)
+  //   11 ธ.ค. 69 10:46 ตรวจกับฐานจริง (/transactions ทั้งหมด อ่านด้วยกุญแจเซิร์ฟเวอร์) : ยอดระบบ แดง -660 = -656 + เอกสาร 4 ใบหลังลงยอด (-4)
+  //   · ฟ้า -189 = -185 + (-4) · ไม่มีแถว -AUTO ใหม่ตั้งแต่ขึ้นเว็บ bc2d5c6 · ไม่มีเอกสารลงย้อนหลังก่อนวันตั้งยอด
+  //   portalReconciledAt = วันกระทบยอด แสดงใต้ยอดบนหน้าซีโน่ (ประวัติที่ซีโน่เห็นไม่มีใบปรับยอด)
   //   ความหมายยอด (คุณเท็นยืนยัน 10 ธ.ค. 69) : ยอดติดลบ = นีโอสยามยืมอยู่ / ต้องคืน · คืนแล้วหนี้ลด
-  //   portalBalanceOnly = ตอนเปิดยอดอีกครั้ง แสดงเฉพาะยอดที่ต้องคืน
+  //   portalBalanceOnly = แสดงเฉพาะยอดที่ต้องคืน ไม่แสดงรวมส่ง/คืน/อายุค้าง · ประวัติเฉพาะเอกสารจริง (ไม่มีปรับยอด / -AUTO)
   //   คืนซีโน่ได้ที่ NW · เชียงใหม่ · กำแพงเพชร · พิษณุโลก · แม่สอด (คุณเท็นตัดสิน 28 ต.ค. 69 · สาย 3 คืนไม่ได้ · EKP เลิกแล้ว)
-  { id: 'sino', name: 'บ. ซีโน-แปซิฟิค', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], rentalFee: 1.0, gracePeriod: 10, branchRestriction: { in: 'all', out: ['hub_nw', 'cm', 'kpp', 'plk', 'ms'] }, portalShowTotals: false, portalBalanceOnly: true },
+  { id: 'sino', name: 'บ. ซีโน-แปซิฟิค', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], rentalFee: 1.0, gracePeriod: 10, branchRestriction: { in: 'all', out: ['hub_nw', 'cm', 'kpp', 'plk', 'ms'] }, portalShowTotals: true, portalBalanceOnly: true, portalReconciledAt: '2026-12-10' },
   // ล่ำสูง : รับเข้าเฉพาะสาย 3 · คืนได้ที่สาย 3 และ NW (ตรงกับฟอร์มเดิมและข้อมูลจริง 2 ธ.ค. 69 : รับเข้า 378 ครั้งที่สาย 3 เท่านั้น)
   { id: 'lamsoon', name: 'บ. ล่ำสูง', type: 'provider', allowedPallets: ['loscam_red'], branchRestriction: { in: ['sai3'], out: ['sai3', 'hub_nw'] } },
   { id: 'ufc', name: 'บ. UFC', type: 'provider', allowedPallets: ['loscam_red', 'loscam_blue'], branchRestriction: { in: ['sai3'], out: ['sai3'] } },

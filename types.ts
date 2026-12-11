@@ -99,6 +99,12 @@ export interface Partner {
    * ใช้เมื่อยอดในระบบถูกทีมปรับให้ตรงของจริงเป็นระยะ ตัวเลขส่วนประกอบจึงบวกลบไม่ตรงยอด
    */
   portalBalanceOnly?: boolean;
+  /**
+   * หน้าคู่ค้า: วันที่กระทบยอดร่วมกับคู่ค้าล่าสุด (YYYY-MM-DD) — แสดงใต้ยอดว่า
+   * "ยอดคิดจากยอดคงค้างที่กระทบร่วมกัน ณ วันนั้น บวกเอกสารรับ-คืนหลังจากนั้น"
+   * (ประวัติที่คู่ค้าเห็นไม่มีใบปรับยอด จึงบวกลบเอกสารบนจอให้ได้ยอดเองไม่ได้)
+   */
+  portalReconciledAt?: string;
   branchRestriction?: {
     in: 'all' | 'none' | string[];  // Branches allowed for IN transactions
     out: 'all' | 'none' | string[]; // Branches allowed for OUT transactions

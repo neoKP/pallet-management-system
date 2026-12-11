@@ -126,7 +126,7 @@ describe.skipIf(!enabled)('กฎฐานข้อมูล STEP3 + API (Fireba
         await set(ref(db, 'stock/cm/loscam_red'), 100);
     });
 
-    it('API หน้าคู่ค้า: ได้เฉพาะเอกสารซีโน่จริง ไม่มีข้อมูลภายใน ไม่มียอดรวม ไม่มีรายการ -AUTO (ซ่อนยอด 17 พ.ย. 69)', async () => {
+    it('API หน้าคู่ค้า: ได้เฉพาะเอกสารซีโน่จริง ไม่มีข้อมูลภายใน มีเฉพาะยอดที่ต้องคืน ไม่มีรายการ -AUTO (เปิดยอด 11 ธ.ค. 69)', async () => {
         const { token } = await clientFor('user_sino');
         const res = await partnerView(new Request('http://x/api/partner/view', { headers: { Authorization: `Bearer ${token}` } }));
         expect(res.status).toBe(200);
@@ -142,10 +142,19 @@ describe.skipIf(!enabled)('กฎฐานข้อมูล STEP3 + API (Fireba
         expect(text).not.toContain('70-9999');
         expect(text).not.toContain('หมายเหตุภายใน');
         expect(text).not.toContain('LAMSOON');
-        // ซ่อนยอดคงค้าง (10 ธ.ค. 69) จนกว่าทีมกระทบยอดกับซีโน่ : ไม่ส่งตัวเลขรวมเลย
-        expect(body.view.showTotals).toBe(false);
-        expect(body.view.balances).toEqual([]);
-        expect(text).not.toContain('owed');
+        // เปิดยอด 11 ธ.ค. 69 แบบยอดอย่างเดียว : ส่งเฉพาะยอดที่ต้องคืน (owed = -ยอด) ไม่ส่งรวมส่ง / คืน / อายุค้าง
+        //   แดง : รับ 30 · คืน 10 · -AUTO เก่า 30 → ยอด +10 (คืนเกิน = ยังต้องตรวจเอง) → ส่ง owed 0 ไม่ส่งยอดคืนเกิน
+        //   ฟ้า : รับ 3 คืน 2 → ยอด -1 → owed 1
+        expect(body.view.showTotals).toBe(true);
+        expect(body.view.balanceOnly).toBe(true);
+        expect(body.view.reconciledAt).toBe('2026-12-10');
+        expect(body.view.balances).toEqual([
+            { palletId: 'loscam_red', palletName: expect.any(String), owed: 0 },
+            { palletId: 'loscam_blue', palletName: expect.any(String), owed: 1 },
+        ]);
+        expect(text).not.toContain('"balance"');
+        expect(text).not.toContain('received');
+        expect(text).not.toContain('returned');
         expect(body.view.aging).toEqual([]);
         // ไม่มีเงินค่าเช่าในยอด/อายุค้าง
         expect(text).not.toContain('accruedRent');
